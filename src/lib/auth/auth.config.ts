@@ -21,4 +21,6 @@ export const authConfig = {
       return session;
     },
   },
+  // En Vercel sin AUTH_SECRET se usa la URL de la base (secreta) como respaldo.
+  secret: process.env.AUTH_SECRET ?? process.env.DATABASE_URL,
 } satisfies NextAuthConfig;
