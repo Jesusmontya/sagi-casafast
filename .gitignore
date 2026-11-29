@@ -2,7 +2,7 @@ node_modules
 .next
 .pgdata
 .env
-storage/
+/storage/
 test-results
 playwright-report
 *.tsbuildinfo
