@@ -1,0 +1,814 @@
+// SAGI / CasaFast — Modelo relacional (40 entidades)
+// Los nombres de columna siguen literalmente la especificación (snake_case).
+// Restricciones CHECK e índices parciales que Prisma no expresa se agregan en la migración SQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Enumeraciones ─────────────────────────
+
+enum TipoInmueble {
+  Casa
+  Departamento
+  Local
+  Terreno
+  Oficina
+  Bodega
+}
+
+enum Disponibilidad {
+  Disponible
+  Apartado
+  EnRevision @map("En revisión")
+  Vendida
+  Rentada
+}
+
+enum Modalidad {
+  Venta
+  Renta
+}
+
+enum EstadoPublicacion {
+  Borrador
+  Activa
+  Retirada
+}
+
+enum TipoValor {
+  booleano
+  numero
+  texto
+}
+
+enum TipoMultimedia {
+  foto
+  plano
+}
+
+enum AlcanceSucursal {
+  operar
+  consultar
+}
+
+enum TipoSolicitud {
+  compra
+  venta
+  ofrecer_renta
+  rentar
+}
+
+enum EstadoSolicitud {
+  Activa
+  EnProceso @map("En proceso")
+  Cerrada
+  Cancelada
+}
+
+enum EstadoSeguimiento {
+  Abierto
+  Cerrado
+  Cancelado
+}
+
+enum EstadoVisita {
+  Programada
+  Realizada
+  Cancelada
+}
+
+enum EstadoApartado {
+  Vigente
+  Vencido
+  Cancelado
+  Consumido
+}
+
+enum EstadoExpediente {
+  Abierto
+  EnRevision @map("En revisión")
+  Completo
+}
+
+enum EstadoRevision {
+  Pendiente
+  Aprobado
+  Rechazado
+}
+
+enum TipoExterno {
+  notario
+  entidad_financiera
+  investigadora
+  valuador
+}
+
+enum TipoEvaluacion {
+  credito
+  investigacion
+  avaluo
+}
+
+enum ResultadoEvaluacion {
+  Aprobado
+  Rechazado
+  Validado
+  Condicionado
+}
+
+enum TipoOperacion {
+  Venta
+  Arrendamiento
+}
+
+enum EstadoOperacion {
+  EnProceso @map("En proceso")
+  Cerrada
+  Cancelada
+}
+
+enum PapelParte {
+  comprador
+  vendedor
+  arrendador
+  arrendatario
+  aval
+}
+
+enum ModalidadPago {
+  contado
+  financiamiento
+}
+
+enum EstadoContrato {
+  Borrador
+  Firmado
+  Cancelado
+}
+
+// ─────────────── NÚCLEO ORGANIZACIONAL Y SEGURIDAD ───────────────
+
+model Agencia {
+  agencia_id   String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre       String     @db.VarChar(150)
+  razon_social String     @db.VarChar(200)
+  telefono     String     @db.VarChar(30)
+  correo       String     @db.VarChar(150)
+  sucursales   Sucursal[]
+
+  @@map("agencia")
+}
+
+model Sucursal {
+  sucursal_id   String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencia_id    String  @db.Uuid
+  clave         String  @unique @db.VarChar(20)
+  nombre        String  @db.VarChar(120)
+  calle         String  @db.VarChar(150)
+  numero        String  @db.VarChar(20)
+  colonia       String  @db.VarChar(120)
+  municipio     String  @db.VarChar(120)
+  estado        String  @db.VarChar(80)
+  codigo_postal String  @db.VarChar(5)
+  telefono      String  @db.VarChar(30)
+  activa        Boolean @default(true)
+
+  agencia      Agencia            @relation(fields: [agencia_id], references: [agencia_id], onDelete: Restrict)
+  empleados    Empleado[]
+  asignaciones EmpleadoSucursal[]
+  inmuebles    Inmueble[]
+  solicitudes  Solicitud[]
+  operaciones  Operacion[]
+
+  @@map("sucursal")
+}
+
+model Usuario {
+  usuario_id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre            String   @db.VarChar(150)
+  correo            String?  @unique @db.VarChar(150)
+  telefono          String   @db.VarChar(30)
+  password_hash     String?  @db.VarChar(200)
+  acceso_habilitado Boolean  @default(false)
+  activo            Boolean  @default(true)
+  fecha_alta        DateTime @default(now()) @db.Timestamptz(6)
+
+  empleado   Empleado?
+  cliente    Cliente?
+  roles      UsuarioRol[]
+  auditorias Auditoria[]
+
+  @@map("usuario")
+}
+
+model Empleado {
+  usuario_id      String  @id @db.Uuid
+  sucursal_id     String  @db.Uuid
+  numero_empleado String  @unique @db.VarChar(20)
+  puesto          String  @db.VarChar(80)
+  activo          Boolean @default(true)
+
+  usuario  Usuario            @relation(fields: [usuario_id], references: [usuario_id], onDelete: Restrict)
+  sucursal Sucursal           @relation(fields: [sucursal_id], references: [sucursal_id], onDelete: Restrict)
+  alcances EmpleadoSucursal[]
+
+  inmueblesCaptados      Inmueble[]          @relation("CaptadoPor")
+  multimediaCargada      Multimedia[]
+  publicacionesAutoriz   Publicacion[]
+  inspecciones           Inspeccion[]
+  seguimientos           Seguimiento[]
+  interacciones          Interaccion[]
+  apartadosCreados       Apartado[]
+  documentosRevisados    Documento[]
+  evaluacionesRegistrad  EvaluacionExterna[]
+  operaciones            Operacion[]
+
+  @@index([sucursal_id])
+  @@map("empleado")
+}
+
+model Cliente {
+  usuario_id                String   @id @db.Uuid
+  tipo_identificacion       String   @db.VarChar(40)
+  referencia_identificacion String   @db.VarChar(60)
+  fecha_registro            DateTime @default(now()) @db.Timestamptz(6)
+
+  usuario          Usuario          @relation(fields: [usuario_id], references: [usuario_id], onDelete: Restrict)
+  propiedades      Propiedad[]
+  solicitudes      Solicitud[]
+  consentimientos  Consentimiento[]
+  alertas          AlertaBusqueda[]
+  partes           OperacionParte[]
+
+  @@map("cliente")
+}
+
+model Rol {
+  rol_id      String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre      String       @unique @db.VarChar(50)
+  descripcion String       @db.VarChar(250)
+  usuarios    UsuarioRol[]
+  permisos    RolPermiso[]
+
+  @@map("rol")
+}
+
+model UsuarioRol {
+  usuario_id       String   @db.Uuid
+  rol_id           String   @db.Uuid
+  fecha_asignacion DateTime @default(now()) @db.Timestamptz(6)
+
+  usuario Usuario @relation(fields: [usuario_id], references: [usuario_id], onDelete: Cascade)
+  rol     Rol     @relation(fields: [rol_id], references: [rol_id], onDelete: Restrict)
+
+  @@id([usuario_id, rol_id])
+  @@map("usuario_rol")
+}
+
+model Permiso {
+  permiso_id  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  codigo      String       @unique @db.VarChar(60)
+  descripcion String       @db.VarChar(250)
+  roles       RolPermiso[]
+
+  @@map("permiso")
+}
+
+model RolPermiso {
+  rol_id     String @db.Uuid
+  permiso_id String @db.Uuid
+
+  rol     Rol     @relation(fields: [rol_id], references: [rol_id], onDelete: Cascade)
+  permiso Permiso @relation(fields: [permiso_id], references: [permiso_id], onDelete: Cascade)
+
+  @@id([rol_id, permiso_id])
+  @@map("rol_permiso")
+}
+
+model EmpleadoSucursal {
+  empleado_id String          @db.Uuid
+  sucursal_id String          @db.Uuid
+  alcance     AlcanceSucursal
+
+  empleado Empleado @relation(fields: [empleado_id], references: [usuario_id], onDelete: Cascade)
+  sucursal Sucursal @relation(fields: [sucursal_id], references: [sucursal_id], onDelete: Restrict)
+
+  @@id([empleado_id, sucursal_id])
+  @@map("empleado_sucursal")
+}
+
+model Auditoria {
+  auditoria_id String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuario_id   String   @db.Uuid
+  accion       String   @db.VarChar(80)
+  entidad      String   @db.VarChar(60)
+  registro_id  String   @db.VarChar(80)
+  fecha        DateTime @default(now()) @db.Timestamptz(6)
+  detalle      String
+
+  usuario Usuario @relation(fields: [usuario_id], references: [usuario_id], onDelete: Restrict)
+
+  @@index([fecha(sort: Desc)])
+  @@index([entidad, registro_id])
+  @@map("auditoria")
+}
+
+// ─────────────── CATÁLOGO DE INMUEBLES Y PROPIEDAD ───────────────
+
+model Inmueble {
+  inmueble_id      String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sucursal_id      String         @db.Uuid
+  captado_por      String         @db.Uuid
+  clave            String         @unique @db.VarChar(20)
+  tipo             TipoInmueble
+  descripcion      String
+  calle            String         @db.VarChar(150)
+  num_exterior     String         @db.VarChar(20)
+  num_interior     String?        @db.VarChar(20)
+  colonia          String         @db.VarChar(120)
+  municipio        String         @db.VarChar(120)
+  estado           String         @db.VarChar(80)
+  codigo_postal    String         @db.VarChar(5)
+  latitud          Decimal?       @db.Decimal(9, 6)
+  longitud         Decimal?       @db.Decimal(9, 6)
+  terreno_m2       Decimal        @db.Decimal(10, 2)
+  construccion_m2  Decimal        @db.Decimal(10, 2)
+  recamaras        Int            @db.SmallInt
+  banos_completos  Int            @db.SmallInt
+  medios_banos     Int            @db.SmallInt
+  estacionamientos Int            @db.SmallInt
+  niveles          Int            @db.SmallInt
+  antiguedad       Int            @db.SmallInt
+  estado_fisico    String         @db.VarChar(40)
+  estado_legal     String         @db.VarChar(40)
+  disponibilidad   Disponibilidad @default(EnRevision)
+
+  sucursal        Sucursal                 @relation(fields: [sucursal_id], references: [sucursal_id], onDelete: Restrict)
+  captador        Empleado                 @relation("CaptadoPor", fields: [captado_por], references: [usuario_id], onDelete: Restrict)
+  propiedades     Propiedad[]
+  caracteristicas InmuebleCaracteristica[]
+  multimedia      Multimedia[]
+  publicaciones   Publicacion[]
+  inspecciones    Inspeccion[]
+  solicitudes     Solicitud[]
+  visitas         Visita[]
+  apartados       Apartado[]
+  expediente      Expediente?
+  operaciones     Operacion[]
+
+  @@index([sucursal_id, disponibilidad])
+  @@index([colonia])
+  @@map("inmueble")
+}
+
+model Propiedad {
+  inmueble_id                   String    @db.Uuid
+  cliente_id                    String    @db.Uuid
+  fecha_inicio                  DateTime  @db.Date
+  fecha_fin                     DateTime? @db.Date
+  porcentaje                    Decimal   @db.Decimal(5, 2)
+  autorizacion_comercializacion Boolean   @default(false)
+  fecha_autorizacion            DateTime? @db.Timestamptz(6)
+  evidencia_autorizacion        String?   @db.VarChar(400)
+
+  inmueble Inmueble @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Restrict)
+  cliente  Cliente  @relation(fields: [cliente_id], references: [usuario_id], onDelete: Restrict)
+
+  @@id([inmueble_id, cliente_id, fecha_inicio])
+  @@map("propiedad")
+}
+
+model Caracteristica {
+  caracteristica_id String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre            String                   @unique @db.VarChar(80)
+  tipo_valor        TipoValor
+  unidad            String?                  @db.VarChar(20)
+  inmuebles         InmuebleCaracteristica[]
+
+  @@map("caracteristica")
+}
+
+model InmuebleCaracteristica {
+  inmueble_id       String   @db.Uuid
+  caracteristica_id String   @db.Uuid
+  valor_booleano    Boolean?
+  valor_numero      Decimal? @db.Decimal(12, 2)
+  valor_texto       String?  @db.VarChar(200)
+
+  inmueble       Inmueble       @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Cascade)
+  caracteristica Caracteristica @relation(fields: [caracteristica_id], references: [caracteristica_id], onDelete: Restrict)
+
+  @@id([inmueble_id, caracteristica_id])
+  @@map("inmueble_caracteristica")
+}
+
+model Multimedia {
+  multimedia_id String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inmueble_id   String         @db.Uuid
+  ruta          String         @db.VarChar(400)
+  tipo          TipoMultimedia
+  orden         Int            @db.SmallInt
+  es_principal  Boolean        @default(false)
+  cargado_por   String         @db.Uuid
+
+  inmueble Inmueble @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Cascade)
+  empleado Empleado @relation(fields: [cargado_por], references: [usuario_id], onDelete: Restrict)
+
+  @@index([inmueble_id, orden])
+  @@map("multimedia")
+}
+
+model Publicacion {
+  publicacion_id     String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inmueble_id        String            @db.Uuid
+  modalidad          Modalidad
+  precio             Decimal           @db.Decimal(14, 2)
+  moneda             String            @default("MXN") @db.Char(3)
+  deposito           Decimal?          @db.Decimal(14, 2)
+  mantenimiento      Decimal?          @db.Decimal(14, 2)
+  plazo_minimo_meses Int?              @db.SmallInt
+  condiciones        String            @default("")
+  estado             EstadoPublicacion @default(Borrador)
+  autorizada_por     String            @db.Uuid
+  fecha_inicio       DateTime          @default(now()) @db.Timestamptz(6)
+  fecha_fin          DateTime?         @db.Timestamptz(6)
+
+  inmueble   Inmueble @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Restrict)
+  autorizador Empleado @relation(fields: [autorizada_por], references: [usuario_id], onDelete: Restrict)
+
+  @@index([inmueble_id, estado])
+  @@map("publicacion")
+}
+
+model Inspeccion {
+  inspeccion_id String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inmueble_id   String   @db.Uuid
+  empleado_id   String   @db.Uuid
+  fecha         DateTime @db.Timestamptz(6)
+  habitable     Boolean
+  observaciones String
+  evidencia     String   @db.VarChar(400)
+
+  inmueble Inmueble @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Restrict)
+  empleado Empleado @relation(fields: [empleado_id], references: [usuario_id], onDelete: Restrict)
+
+  @@index([inmueble_id, fecha(sort: Desc)])
+  @@map("inspeccion")
+}
+
+// ─────────────── CRM: SOLICITUDES Y SEGUIMIENTOS ───────────────
+
+model Solicitud {
+  solicitud_id   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Folio legible (SOL-089). Campo agregado: ver README §Decisiones.
+  folio          String          @unique @db.VarChar(20)
+  cliente_id     String          @db.Uuid
+  inmueble_id    String?         @db.Uuid
+  sucursal_id    String          @db.Uuid
+  tipo           TipoSolicitud
+  criterios_json Json            @default("{}")
+  estado         EstadoSolicitud @default(Activa)
+  fecha          DateTime        @default(now()) @db.Timestamptz(6)
+
+  cliente     Cliente              @relation(fields: [cliente_id], references: [usuario_id], onDelete: Restrict)
+  inmueble    Inmueble?            @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Restrict)
+  sucursal    Sucursal             @relation(fields: [sucursal_id], references: [sucursal_id], onDelete: Restrict)
+  seguimiento Seguimiento?
+  apartados   Apartado[]
+  operaciones OperacionSolicitud[]
+
+  @@index([sucursal_id, estado])
+  @@map("solicitud")
+}
+
+model Seguimiento {
+  seguimiento_id String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  solicitud_id   String            @unique @db.Uuid
+  asesor_id      String            @db.Uuid
+  fecha_apertura DateTime          @default(now()) @db.Timestamptz(6)
+  estado         EstadoSeguimiento @default(Abierto)
+  fecha_cierre   DateTime?         @db.Timestamptz(6)
+
+  solicitud     Solicitud     @relation(fields: [solicitud_id], references: [solicitud_id], onDelete: Restrict)
+  asesor        Empleado      @relation(fields: [asesor_id], references: [usuario_id], onDelete: Restrict)
+  interacciones Interaccion[]
+  expediente    Expediente?
+
+  @@index([asesor_id])
+  @@map("seguimiento")
+}
+
+model Interaccion {
+  interaccion_id String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  seguimiento_id String    @db.Uuid
+  empleado_id    String    @db.Uuid
+  tipo           String    @db.VarChar(40)
+  fecha          DateTime  @db.Timestamptz(6)
+  descripcion    String
+  proxima_accion String    @default("") @db.VarChar(250)
+  proxima_fecha  DateTime? @db.Timestamptz(6)
+
+  seguimiento Seguimiento @relation(fields: [seguimiento_id], references: [seguimiento_id], onDelete: Restrict)
+  empleado    Empleado    @relation(fields: [empleado_id], references: [usuario_id], onDelete: Restrict)
+  visita      Visita?
+
+  @@index([seguimiento_id, fecha(sort: Desc)])
+  @@map("interaccion")
+}
+
+model Visita {
+  visita_id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  interaccion_id   String       @unique @db.Uuid
+  inmueble_id      String       @db.Uuid
+  fecha_programada DateTime     @db.Timestamptz(6)
+  fecha_realizada  DateTime?    @db.Timestamptz(6)
+  estado           EstadoVisita @default(Programada)
+  resultado        String       @default("")
+
+  interaccion Interaccion @relation(fields: [interaccion_id], references: [interaccion_id], onDelete: Restrict)
+  inmueble    Inmueble    @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Restrict)
+
+  @@map("visita")
+}
+
+model Apartado {
+  apartado_id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Folio legible (AP-019). Campo agregado: ver README §Decisiones.
+  folio              String         @unique @db.VarChar(20)
+  inmueble_id        String         @db.Uuid
+  solicitud_id       String         @db.Uuid
+  creado_por         String         @db.Uuid
+  inicio             DateTime       @db.Timestamptz(6)
+  vencimiento        DateTime       @db.Timestamptz(6)
+  estado             EstadoApartado @default(Vigente)
+  motivo_cancelacion String?
+
+  inmueble  Inmueble  @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Restrict)
+  solicitud Solicitud @relation(fields: [solicitud_id], references: [solicitud_id], onDelete: Restrict)
+  creador   Empleado  @relation(fields: [creado_por], references: [usuario_id], onDelete: Restrict)
+
+  @@index([estado, vencimiento])
+  @@map("apartado")
+}
+
+model Consentimiento {
+  consentimiento_id String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cliente_id        String           @db.Uuid
+  proposito         String           @db.VarChar(60)
+  version_aviso     String           @db.VarChar(20)
+  aceptado          Boolean
+  fecha             DateTime         @default(now()) @db.Timestamptz(6)
+  medio             String           @db.VarChar(40)
+
+  cliente Cliente          @relation(fields: [cliente_id], references: [usuario_id], onDelete: Restrict)
+  alertas AlertaBusqueda[]
+
+  @@index([cliente_id, proposito, fecha(sort: Desc)])
+  @@map("consentimiento")
+}
+
+model AlertaBusqueda {
+  alerta_id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cliente_id        String   @db.Uuid
+  criterios_json    Json
+  consentimiento_id String   @db.Uuid
+  activa            Boolean  @default(true)
+  fecha             DateTime @default(now()) @db.Timestamptz(6)
+
+  cliente        Cliente        @relation(fields: [cliente_id], references: [usuario_id], onDelete: Restrict)
+  consentimiento Consentimiento @relation(fields: [consentimiento_id], references: [consentimiento_id], onDelete: Restrict)
+
+  @@index([activa])
+  @@map("alerta_busqueda")
+}
+
+// ─────────────── EXPEDIENTE Y PARTICIPANTES EXTERNOS ───────────────
+
+model Expediente {
+  expediente_id  String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Folio legible (EXP-074). Campo agregado: ver README §Decisiones.
+  folio          String           @unique @db.VarChar(20)
+  inmueble_id    String?          @unique @db.Uuid
+  seguimiento_id String?          @unique @db.Uuid
+  estado         EstadoExpediente @default(Abierto)
+
+  inmueble     Inmueble?           @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Restrict)
+  seguimiento  Seguimiento?        @relation(fields: [seguimiento_id], references: [seguimiento_id], onDelete: Restrict)
+  documentos   Documento[]
+  evaluaciones EvaluacionExterna[]
+  operaciones  Operacion[]
+
+  @@map("expediente")
+}
+
+model Documento {
+  documento_id    String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  expediente_id   String         @db.Uuid
+  tipo            String         @db.VarChar(60)
+  ruta            String         @db.VarChar(400)
+  fecha           DateTime       @default(now()) @db.Timestamptz(6)
+  estado_revision EstadoRevision @default(Pendiente)
+  revisado_por    String?        @db.Uuid
+  fecha_revision  DateTime?      @db.Timestamptz(6)
+  motivo          String         @default("")
+
+  expediente Expediente @relation(fields: [expediente_id], references: [expediente_id], onDelete: Restrict)
+  revisor    Empleado?  @relation(fields: [revisado_por], references: [usuario_id], onDelete: Restrict)
+
+  @@index([expediente_id, tipo, fecha(sort: Desc)])
+  @@map("documento")
+}
+
+model ParticipanteExterno {
+  externo_id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tipo                TipoExterno
+  nombre_razon_social String      @db.VarChar(200)
+  telefono            String      @db.VarChar(30)
+  correo              String      @db.VarChar(150)
+  activo              Boolean     @default(true)
+
+  notario           Notario?
+  entidadFinanciera EntidadFinanciera?
+  investigadora     Investigadora?
+  valuador          Valuador?
+  evaluaciones      EvaluacionExterna[]
+
+  @@map("participante_externo")
+}
+
+model Notario {
+  externo_id         String @id @db.Uuid
+  numero_notaria     String @db.VarChar(10)
+  entidad_federativa String @db.VarChar(80)
+
+  participante    ParticipanteExterno     @relation(fields: [externo_id], references: [externo_id], onDelete: Restrict)
+  formalizaciones FormalizacionNotarial[]
+
+  @@map("notario")
+}
+
+model EntidadFinanciera {
+  externo_id       String @id @db.Uuid
+  tipo_institucion String @db.VarChar(60)
+
+  participante ParticipanteExterno @relation(fields: [externo_id], references: [externo_id], onDelete: Restrict)
+
+  @@map("entidad_financiera")
+}
+
+model Investigadora {
+  externo_id String @id @db.Uuid
+  servicio   String @db.VarChar(120)
+
+  participante ParticipanteExterno @relation(fields: [externo_id], references: [externo_id], onDelete: Restrict)
+
+  @@map("investigadora")
+}
+
+model Valuador {
+  externo_id              String @id @db.Uuid
+  referencia_acreditacion String @db.VarChar(60)
+  especialidad            String @db.VarChar(80)
+
+  participante ParticipanteExterno @relation(fields: [externo_id], references: [externo_id], onDelete: Restrict)
+
+  @@map("valuador")
+}
+
+model EvaluacionExterna {
+  evaluacion_id   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  expediente_id   String               @db.Uuid
+  externo_id      String               @db.Uuid
+  tipo            TipoEvaluacion
+  referencia      String               @db.VarChar(80)
+  fecha_solicitud DateTime             @db.Timestamptz(6)
+  fecha_resultado DateTime?            @db.Timestamptz(6)
+  resultado       ResultadoEvaluacion?
+  valor_avaluo    Decimal?             @db.Decimal(14, 2)
+  moneda          String?              @db.Char(3)
+  evidencia       String               @db.VarChar(400)
+  registrado_por  String               @db.Uuid
+
+  expediente Expediente          @relation(fields: [expediente_id], references: [expediente_id], onDelete: Restrict)
+  externo    ParticipanteExterno @relation(fields: [externo_id], references: [externo_id], onDelete: Restrict)
+  registrador Empleado           @relation(fields: [registrado_por], references: [usuario_id], onDelete: Restrict)
+
+  @@index([expediente_id, tipo])
+  @@map("evaluacion_externa")
+}
+
+// ─────────────── OPERACIONES COMERCIALES ───────────────
+
+model Operacion {
+  operacion_id       String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Folio legible (OP-041). Campo agregado: ver README §Decisiones.
+  folio              String          @unique @db.VarChar(20)
+  inmueble_id        String          @db.Uuid
+  sucursal_id        String          @db.Uuid
+  asesor_id          String          @db.Uuid
+  tipo               TipoOperacion
+  estado             EstadoOperacion @default(EnProceso)
+  monto              Decimal         @db.Decimal(14, 2)
+  moneda             String          @default("MXN") @db.Char(3)
+  fecha_cierre       DateTime?       @db.Timestamptz(6)
+  clave_idempotencia String          @unique @db.VarChar(80)
+  expediente_id      String?         @db.Uuid
+
+  inmueble       Inmueble             @relation(fields: [inmueble_id], references: [inmueble_id], onDelete: Restrict)
+  sucursal       Sucursal             @relation(fields: [sucursal_id], references: [sucursal_id], onDelete: Restrict)
+  asesor         Empleado             @relation(fields: [asesor_id], references: [usuario_id], onDelete: Restrict)
+  expediente     Expediente?          @relation(fields: [expediente_id], references: [expediente_id], onDelete: Restrict)
+  solicitudes    OperacionSolicitud[]
+  partes         OperacionParte[]
+  venta          Venta?
+  arrendamiento  Arrendamiento?
+  contrato       Contrato?
+
+  @@index([sucursal_id, estado])
+  @@index([asesor_id, estado])
+  @@map("operacion")
+}
+
+model OperacionSolicitud {
+  operacion_id String @db.Uuid
+  solicitud_id String @db.Uuid
+  perspectiva  String @db.VarChar(30)
+
+  operacion Operacion @relation(fields: [operacion_id], references: [operacion_id], onDelete: Restrict)
+  solicitud Solicitud @relation(fields: [solicitud_id], references: [solicitud_id], onDelete: Restrict)
+
+  @@id([operacion_id, solicitud_id])
+  @@map("operacion_solicitud")
+}
+
+model OperacionParte {
+  operacion_id String     @db.Uuid
+  cliente_id   String     @db.Uuid
+  papel        PapelParte
+
+  operacion Operacion @relation(fields: [operacion_id], references: [operacion_id], onDelete: Restrict)
+  cliente   Cliente   @relation(fields: [cliente_id], references: [usuario_id], onDelete: Restrict)
+
+  @@id([operacion_id, cliente_id, papel])
+  @@map("operacion_parte")
+}
+
+model Venta {
+  operacion_id   String        @id @db.Uuid
+  modalidad_pago ModalidadPago
+  evidencia_pago String        @default("") @db.VarChar(400)
+
+  operacion     Operacion              @relation(fields: [operacion_id], references: [operacion_id], onDelete: Restrict)
+  formalizacion FormalizacionNotarial?
+
+  @@map("venta")
+}
+
+model Arrendamiento {
+  operacion_id            String   @id @db.Uuid
+  inicio                  DateTime @db.Date
+  fin                     DateTime @db.Date
+  renta_mensual           Decimal  @db.Decimal(14, 2)
+  deposito                Decimal  @db.Decimal(14, 2)
+  mantenimiento           Decimal  @default(0) @db.Decimal(14, 2)
+  aceptacion_propietario  Boolean  @default(false)
+  aceptacion_arrendatario Boolean  @default(false)
+  evidencia_pago          String   @default("") @db.VarChar(400)
+
+  operacion Operacion @relation(fields: [operacion_id], references: [operacion_id], onDelete: Restrict)
+
+  @@map("arrendamiento")
+}
+
+model Contrato {
+  contrato_id  String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  operacion_id String         @unique @db.Uuid
+  tipo         String         @db.VarChar(40)
+  fecha_firma  DateTime?      @db.Date
+  evidencia    String         @default("") @db.VarChar(400)
+  estado       EstadoContrato @default(Borrador)
+
+  operacion Operacion @relation(fields: [operacion_id], references: [operacion_id], onDelete: Restrict)
+
+  @@map("contrato")
+}
+
+model FormalizacionNotarial {
+  formalizacion_id     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  venta_id             String   @unique @db.Uuid
+  notario_id           String   @db.Uuid
+  referencia_escritura String   @db.VarChar(60)
+  fecha                DateTime @db.Date
+  evidencia            String   @db.VarChar(400)
+
+  venta   Venta   @relation(fields: [venta_id], references: [operacion_id], onDelete: Restrict)
+  notario Notario @relation(fields: [notario_id], references: [externo_id], onDelete: Restrict)
+
+  @@map("formalizacion_notarial")
+}

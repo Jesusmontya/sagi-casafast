@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: sagi
+      POSTGRES_PASSWORD: sagi_dev
+      POSTGRES_DB: sagi
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sagi"]
+      interval: 5s
+      retries: 10
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://sagi:sagi_dev@db:5432/sagi?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:-cambia-esto-en-produccion}
+      AUTH_TRUST_HOST: "true"
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+    ports: ["3000:3000"]
+    volumes: ["storage:/app/storage"]
+    profiles: ["app"]
+volumes:
+  pgdata:
+  storage:

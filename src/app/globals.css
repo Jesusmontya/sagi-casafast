@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fondo: #F4F6F9;
+  --color-tarjeta: #FFFFFF;
+  --color-borde: #DCE3EC;
+  --color-marino: #123454;
+  --color-marino-700: #0D2740;
+  --color-marino-50: #EAF0F6;
+  --color-exito: #1E7E48;
+  --color-exito-700: #17633A;
+  --color-texto: #1B2733;
+  --color-tenue: #5B6B7C;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html { -webkit-font-smoothing: antialiased; }
+body { background: var(--color-fondo); color: var(--color-texto); }
+
+@layer components {
+  .campo { @apply block w-full rounded-md border border-borde bg-white px-3 py-2 text-sm text-texto shadow-[0_1px_0_rgba(16,24,40,0.02)] outline-none transition placeholder:text-slate-400 focus:border-marino focus:ring-2 focus:ring-marino/15 disabled:bg-slate-50 disabled:text-slate-500; }
+  .etiqueta { @apply mb-1 block text-xs font-medium text-tenue; }
+  .tabla { @apply w-full text-left text-sm; }
+  .tabla th { @apply border-b border-borde bg-slate-50/70 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-tenue; }
+  .tabla td { @apply border-b border-borde/70 px-4 py-3 align-middle; }
+  .tabla tr:last-child td { @apply border-b-0; }
+}
