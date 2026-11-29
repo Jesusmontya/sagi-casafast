@@ -143,4 +143,4 @@ export const fmtFecha = (d: Date | string | null | undefined, conHora = false) =
 export const fmtMoneda = (v: number | string | { toString(): string } | null | undefined, moneda = 'MXN') =>
   v === null || v === undefined || v === '' ? '—' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: moneda, maximumFractionDigits: 0 }).format(Number(v.toString()));
 
-export const urlArchivo = (ruta: string | null | undefined) => (ruta ? `/api/archivos/${ruta.split('/').map(encodeURIComponent).join('/')}` : null);
+export const urlArchivo = (ruta: string | null | undefined) => (ruta?.startsWith("http") ? ruta : ruta ? `/api/archivos/${ruta.split('/').map(encodeURIComponent).join('/')}` : null);
