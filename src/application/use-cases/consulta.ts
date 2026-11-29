@@ -1,4 +1,5 @@
 import { Prisma, prisma } from '@/infrastructure/database/prisma';
+import { finDelDia } from '@/lib/utils/fechas';
 import { autorizacion, Actor, ContextoUsuario } from '../services/autorizacion.service';
 import { PERMISOS, PROPOSITO_ALERTAS } from '@/domain/enums';
 import { AutorizacionError, NoEncontradoError } from '@/domain/errors';
@@ -33,6 +34,8 @@ const ESTADO_FILTRO: Record<string, Prisma.EnumDisponibilidadFilter | undefined>
 const includeTarjeta = {
   sucursal: true,
   multimedia: { where: { es_principal: true }, take: 1 },
+  expediente: { select: { expediente_id: true } },
+  operaciones: { where: { estado: { not: "Cancelada" } }, orderBy: { folio: "desc" }, take: 1, select: { operacion_id: true, expediente_id: true } },
   publicaciones: { where: { estado: { in: ['Activa', 'Borrador', 'Retirada'] } }, orderBy: { fecha_inicio: 'desc' }, take: 3 },
 } satisfies Prisma.InmuebleInclude;
 
@@ -58,11 +61,11 @@ function sucursalesConsulta(ctx: ContextoUsuario, sucursalId?: string) {
   return todas;
 }
 
-export async function catalogo(actor: Actor, f: FiltrosCatalogo) {
+export async function catalogo(actor: Actor, f: FiltrosCatalogo, sucursalId?: string) {
   const ctx = await autorizacion.validarSesion(actor);
   autorizacion.exigirPermisoYAmbito(ctx, PERMISOS.INMUEBLE_CONSULTAR);
   const where: Prisma.InmuebleWhereInput = {
-    sucursal_id: { in: sucursalesConsulta(ctx) },
+    sucursal_id: { in: sucursalesConsulta(ctx, sucursalId) },
     disponibilidad: ESTADO_FILTRO[f.estado ?? 'Disponibles'] ?? (f.estado && f.estado !== 'Todos' ? ESTADO_FILTRO.Disponibles : undefined),
     ...(f.tipo && f.tipo !== 'Todos' ? { tipo: f.tipo as never } : {}),
     ...(f.zona ? { OR: [{ colonia: { contains: f.zona, mode: 'insensitive' } }, { municipio: { contains: f.zona, mode: 'insensitive' } }, { descripcion: { contains: f.zona, mode: 'insensitive' } }, { clave: { contains: f.zona, mode: 'insensitive' } }] } : {}),
@@ -73,10 +76,10 @@ export async function catalogo(actor: Actor, f: FiltrosCatalogo) {
 }
 
 /** Sugerencias cuando no hay coincidencias: relaja zona y amplía 25 % el precio, conservando tipo y modalidad. */
-export async function similares(actor: Actor, f: FiltrosCatalogo) {
+export async function similares(actor: Actor, f: FiltrosCatalogo, sucursalId?: string) {
   const relajado: FiltrosCatalogo = { tipo: f.tipo, modalidad: f.modalidad, estado: 'Disponibles', precioMax: f.precioMax ? f.precioMax * 1.25 : undefined };
-  let r = await catalogo(actor, relajado);
-  if (r.length === 0) r = await catalogo(actor, { estado: 'Disponibles', modalidad: f.modalidad });
+  let r = await catalogo(actor, relajado, sucursalId);
+  if (r.length === 0) r = await catalogo(actor, { estado: "Disponibles", modalidad: f.modalidad }, sucursalId);
   return r.slice(0, 3);
 }
 
@@ -90,6 +93,8 @@ function aTarjeta(i: InmuebleTarjeta) {
     superficieEsTerreno: Number(i.construccion_m2) === 0,
     imagen: i.multimedia[0]?.ruta ?? null,
     modalidad: p?.modalidad ?? null, precio: p ? Number(p.precio) : null, moneda: p?.moneda ?? 'MXN', publicada: p?.estado === 'Activa',
+    operacionId: i.operaciones[0]?.operacion_id ?? null,
+    expedienteId: i.operaciones[0]?.expediente_id ?? i.expediente?.expediente_id ?? null,
   };
 }
 export type Tarjeta = ReturnType<typeof aTarjeta>;
@@ -146,12 +151,12 @@ const includeSolicitud = {
   seguimiento: { include: { asesor: { include: { usuario: true } } } },
 } satisfies Prisma.SolicitudInclude;
 
-export async function listarSolicitudes(actor: Actor, q = '', incluirCerradas = false) {
+export async function listarSolicitudes(actor: Actor, q = "", incluirCerradas = false, sucursalId?: string) {
   const ctx = await autorizacion.validarSesion(actor);
   autorizacion.exigirPermisoYAmbito(ctx, PERMISOS.SOLICITUD_CONSULTAR);
   return prisma.solicitud.findMany({
     where: {
-      sucursal_id: { in: sucursalesConsulta(ctx) },
+      sucursal_id: { in: sucursalesConsulta(ctx, sucursalId) },
       ...(incluirCerradas ? {} : { estado: { in: ['Activa', 'EnProceso'] } }),
       ...(q ? { OR: [{ folio: { contains: q, mode: 'insensitive' } }, { cliente: { usuario: { nombre: { contains: q, mode: 'insensitive' } } } }, { inmueble: { clave: { contains: q, mode: 'insensitive' } } }] } : {}),
     },
@@ -209,10 +214,10 @@ export async function inmueblesParaSeleccion(actor: Actor) {
   });
 }
 
-export async function listarAlertas(actor: Actor) {
+export async function listarAlertas(actor: Actor, sucursalId?: string) {
   const ctx = await autorizacion.validarSesion(actor);
   autorizacion.exigirPermisoYAmbito(ctx, PERMISOS.SOLICITUD_CONSULTAR);
-  const sucursales = sucursalesConsulta(ctx);
+  const sucursales = sucursalesConsulta(ctx, sucursalId);
   const clientes = await prisma.cliente.findMany({
     where: { OR: [{ solicitudes: { some: { sucursal_id: { in: sucursales } } } }, { alertas: { some: {} } }] },
     include: { usuario: true, alertas: { orderBy: { fecha: 'desc' }, include: { consentimiento: true } }, consentimientos: { orderBy: { fecha: 'desc' } }, solicitudes: { select: { sucursal_id: true } } },
@@ -225,21 +230,21 @@ export async function listarAlertas(actor: Actor) {
 
 // ───────── Expedientes y operaciones ─────────
 
-export async function listarOperaciones(actor: Actor) {
+export async function listarOperaciones(actor: Actor, sucursalId?: string) {
   const ctx = await autorizacion.validarSesion(actor);
   autorizacion.exigirPermisoYAmbito(ctx, PERMISOS.OPERACION_CONSULTAR);
   return prisma.operacion.findMany({
-    where: { sucursal_id: { in: sucursalesConsulta(ctx) } },
+    where: { sucursal_id: { in: sucursalesConsulta(ctx, sucursalId) } },
     include: { inmueble: true, expediente: true },
     orderBy: [{ estado: 'asc' }, { folio: 'desc' }],
   });
 }
 
-export async function listarExpedientesCaptacion(actor: Actor) {
+export async function listarExpedientesCaptacion(actor: Actor, sucursalId?: string) {
   const ctx = await autorizacion.validarSesion(actor);
   autorizacion.exigirPermisoYAmbito(ctx, PERMISOS.DOCUMENTO_CONSULTAR);
   return prisma.expediente.findMany({
-    where: { inmueble: { sucursal_id: { in: sucursalesConsulta(ctx) } } },
+    where: { inmueble: { sucursal_id: { in: sucursalesConsulta(ctx, sucursalId) } } },
     include: { inmueble: true },
     orderBy: { folio: 'desc' },
   });
@@ -308,9 +313,10 @@ export async function participantesExternos() {
 
 // ───────── Notificaciones de la barra superior ─────────
 
-export async function notificacionesUsuario(actor: Actor) {
+export async function notificacionesUsuario(actor: Actor, sucursalId?: string) {
   const ctx = await autorizacion.validarSesion(actor);
-  const sucursales = autorizacion.sucursales(ctx);
+  const todas = autorizacion.sucursales(ctx);
+  const sucursales = sucursalId && todas.includes(sucursalId) ? [sucursalId] : todas;
   const enviadas = await prisma.auditoria.findMany({
     where: { usuario_id: ctx.usuarioId, accion: 'notificacion.enviada' }, orderBy: { fecha: 'desc' }, take: 8,
   });
@@ -324,19 +330,19 @@ export async function notificacionesUsuario(actor: Actor) {
         where: { estado_revision: 'Pendiente', expediente: { OR: [{ inmueble: { sucursal_id: { in: sucursales } } }, { seguimiento: { solicitud: { sucursal_id: { in: sucursales } } } }] } },
       })
     : 0;
-  const hoy = new Date(); hoy.setHours(23, 59, 59, 999);
+  const hoy = finDelDia();
   const acciones = ctx.empleadoId
     ? await prisma.interaccion.findMany({
         where: { proxima_fecha: { lte: hoy }, seguimiento: { asesor_id: ctx.empleadoId, estado: 'Abierto' } },
         include: { seguimiento: { include: { solicitud: true } } }, orderBy: { proxima_fecha: 'asc' }, take: 5,
       })
     : [];
-  const items: { titulo: string; mensaje: string; fecha: Date; tipo: 'aviso' | 'alerta' | 'tarea' }[] = [];
-  for (const a of porVencer) items.push({ titulo: 'Apartado por vencer', mensaje: `${a.folio} · ${a.inmueble.clave} vence ${a.vencimiento.toLocaleString('es-MX')}`, fecha: a.vencimiento, tipo: 'alerta' });
-  if (pendientes) items.push({ titulo: 'Documentos por revisar', mensaje: `${pendientes} documento(s) pendientes de revisión`, fecha: new Date(), tipo: 'tarea' });
-  for (const i of acciones) if (i.proxima_accion) items.push({ titulo: `Próxima acción · ${i.seguimiento.solicitud.folio}`, mensaje: i.proxima_accion, fecha: i.proxima_fecha!, tipo: 'tarea' });
+  const items: { titulo: string; mensaje: string; fecha: Date; tipo: "aviso" | "alerta" | "tarea"; href?: string }[] = [];
+  for (const a of porVencer) items.push({ titulo: 'Apartado por vencer', mensaje: `${a.folio} · ${a.inmueble.clave} vence ${a.vencimiento.toLocaleString('es-MX')}`, fecha: a.vencimiento, tipo: "alerta", href: `/clientes?s=${a.solicitud_id}` });
+  if (pendientes) items.push({ titulo: 'Documentos por revisar', mensaje: `${pendientes} documento(s) pendientes de revisión`, fecha: new Date(), tipo: 'tarea', href: "/expedientes" });
+  for (const i of acciones) if (i.proxima_accion) items.push({ titulo: `Próxima acción · ${i.seguimiento.solicitud.folio}`, mensaje: i.proxima_accion, fecha: i.proxima_fecha!, tipo: 'tarea', href: `/clientes?s=${i.seguimiento.solicitud.solicitud_id}` });
   for (const n of enviadas) {
-    try { const d = JSON.parse(n.detalle); items.push({ titulo: d.titulo, mensaje: d.mensaje, fecha: n.fecha, tipo: 'aviso' }); } catch { /* ignora */ }
+    try { const d = JSON.parse(n.detalle); items.push({ titulo: d.titulo, mensaje: d.mensaje, fecha: n.fecha, tipo: "aviso", href: d.href ?? (d.inmueble_id ? `/inmuebles/${d.inmueble_id}` : undefined) }); } catch { /* ignora */ }
   }
   return items.slice(0, 12);
 }

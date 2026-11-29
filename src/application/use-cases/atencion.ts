@@ -159,7 +159,7 @@ export async function apartarInmueble(actor: Actor, solicitudId: string, input: 
       notificaciones.avisarCambio({
         destinatarioUsuarioId: sol.seguimiento?.asesor_id ?? ctx.usuarioId, titulo: 'Inmueble apartado',
         mensaje: `${sol.inmueble?.clave} apartado (${folio}) para ${sol.folio} hasta ${v.vencimiento.toLocaleDateString('es-MX')}`,
-        entidad: 'Apartado', registroId: ap.apartado_id,
+        entidad: 'Apartado', registroId: ap.apartado_id, href: `/clientes?s=${sol.solicitud_id}`,
       }),
     );
     return ap;
@@ -198,7 +198,7 @@ export async function cancelarApartado(actor: Actor, apartadoId: string, motivo:
     despuesDelCommit(() =>
       notificaciones.avisarCambio({
         destinatarioUsuarioId: sol.seguimiento?.asesor_id ?? ctx.usuarioId, titulo: 'Apartado cancelado',
-        mensaje: `${ap.folio}: ${m.motivo}`, entidad: 'Apartado', registroId: apartadoId,
+        mensaje: `${ap.folio}: ${m.motivo}`, entidad: 'Apartado', registroId: apartadoId, href: `/clientes?s=${sol.solicitud_id}`,
       }),
     );
   });

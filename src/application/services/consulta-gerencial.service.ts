@@ -1,3 +1,4 @@
+import { deLocalInput } from '@/lib/utils/fechas';
 import { prisma } from '@/infrastructure/database/prisma';
 import { autorizacion, Actor, ContextoUsuario } from './autorizacion.service';
 import { PERMISOS } from '@/domain/enums';
@@ -13,8 +14,10 @@ export interface FiltroGerencial {
 }
 
 function rango(f: FiltroGerencial) {
-  const desde = f.desde ?? new Date('2000-01-01');
-  const hasta = f.hasta ? new Date(new Date(f.hasta).setHours(23, 59, 59, 999)) : new Date('2100-01-01');
+  // Las fechas del filtro son días calendario: se interpretan en hora de Monterrey.
+  const dia = (d: Date) => deLocalInput(new Date(d).toISOString().slice(0, 10));
+  const desde = f.desde ? dia(f.desde) : new Date('2000-01-01');
+  const hasta = f.hasta ? new Date(dia(f.hasta).getTime() + 86_400_000 - 1) : new Date('2100-01-01');
   return { gte: desde, lte: hasta };
 }
 

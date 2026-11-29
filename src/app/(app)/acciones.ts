@@ -15,7 +15,7 @@ const bool = (v: unknown) => v === 'on' || v === 'true';
 // ── Inmuebles ──
 export async function captarAccion(_: Resultado, fd: FormData) {
   const o = formAObjeto(fd);
-  return ejecutar(async () => CaptacionController.captar(await actor(), o as never, { modalidad: o.modalidad as never, precio: o.precio, moneda: 'MXN', condiciones: '', deposito: o.deposito, mantenimiento: o.mantenimiento, plazo_minimo_meses: o.plazo_minimo_meses } as never), (r) => `Inmueble ${r.clave} captado.`);
+  return ejecutar(async () => CaptacionController.captar(await actor(), o as never, { modalidad: o.modalidad as never, precio: o.precio, moneda: (o.moneda || 'MXN') as never, condiciones: o.condiciones ?? '', deposito: o.deposito, mantenimiento: o.mantenimiento, plazo_minimo_meses: o.plazo_minimo_meses } as never), (r) => `Inmueble ${r.clave} captado.`);
 }
 export async function editarAccion(_: Resultado, fd: FormData) {
   const o = formAObjeto(fd);
@@ -120,4 +120,22 @@ export async function cerrarAccion(_: Resultado, fd: FormData) {
 export async function permisoAccion(_: Resultado, fd: FormData) {
   const o = formAObjeto(fd);
   return ejecutar(async () => AdministracionController.alternarPermisoRol(await actor(), o.rol_id, o.permiso_id, o.otorgar === 'true'), 'Permisos actualizados.');
+}
+
+// ── Publicación y multimedia ──
+export async function retirarPublicacionAccion(_: Resultado, fd: FormData) {
+  return ejecutar(async () => CaptacionController.retirarPublicacion(await actor(), String(fd.get('inmueble_id'))), 'Publicación retirada del catálogo.');
+}
+export async function principalAccion(_: Resultado, fd: FormData) {
+  return ejecutar(async () => CaptacionController.marcarPrincipal(await actor(), String(fd.get('multimedia_id'))), 'Imagen principal actualizada.');
+}
+
+// ── Usuarios (Gerencia) ──
+export async function contrasenaTemporalAccion(_: Resultado, fd: FormData) {
+  const o = formAObjeto(fd);
+  return ejecutar(async () => AdministracionController.asignarContrasenaTemporal(await actor(), o.usuario_id, o.password), 'Contraseña temporal asignada.');
+}
+export async function estadoUsuarioAccion(_: Resultado, fd: FormData) {
+  const o = formAObjeto(fd);
+  return ejecutar(async () => AdministracionController.cambiarEstadoUsuario(await actor(), o.usuario_id, { activo: o.activo === undefined ? undefined : o.activo === 'true', acceso: o.acceso === undefined ? undefined : o.acceso === 'true' }), 'Usuario actualizado.');
 }

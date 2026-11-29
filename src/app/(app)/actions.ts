@@ -13,7 +13,7 @@ export async function cerrarSesion() {
 export async function cambiarSucursal(fd: FormData) {
   const s = await obtenerSesion();
   const id = String(fd.get('sucursal') ?? '');
-  if (!s.sucursales.some((x) => x.id === id)) return;
+  if (id !== 'todas' && !s.sucursales.some((x) => x.id === id)) return;
   (await cookies()).set('sucursal_activa', id, { httpOnly: true, sameSite: 'lax', path: '/' });
   revalidatePath('/', 'layout');
 }

@@ -10,7 +10,7 @@ export const metadata = { title: 'Alertas de búsqueda' };
 
 export default async function Alertas() {
   const s = await obtenerSesion();
-  const clientes = await ConsultaController.alertas(s.actor);
+  const clientes = await ConsultaController.alertas(s.actor, s.filtroSucursal);
   const gestiona = s.tiene(PERMISOS.ALERTA_GESTIONAR);
   return (
     <>
@@ -31,7 +31,7 @@ export default async function Alertas() {
                   <Campo etiqueta="Zona"><input name="colonia" className="campo" /></Campo>
                   <Campo etiqueta="Tipo"><select name="tipo" className="campo"><option value="">Cualquiera</option>{['Casa', 'Departamento', 'Local', 'Terreno'].map((t) => <option key={t}>{t}</option>)}</select></Campo>
                   <Campo etiqueta="Modalidad"><select name="modalidad" className="campo"><option value="">Cualquiera</option><option>Venta</option><option>Renta</option></select></Campo>
-                  <Campo etiqueta="Precio máximo"><input name="precioMax" type="number" min={0} className="campo" /></Campo>
+                  <Campo etiqueta="Precio máximo"><input name="precioMax" type="number" step="0.01" min={0} className="campo" /></Campo>
                   <Campo etiqueta="Recámaras mín."><input name="recamarasMin" type="number" min={0} className="campo" /></Campo>
                 </div>
               </AccionEnModal>

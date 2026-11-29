@@ -46,11 +46,11 @@ export function CamposCondiciones({ v = {} }: { v?: Valores }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <Campo etiqueta="Modalidad"><select name="modalidad" value={mod} onChange={(e) => setMod(e.target.value)} className="campo"><option>Venta</option><option>Renta</option></select></Campo>
-      <Campo etiqueta={mod === 'Renta' ? 'Renta mensual' : 'Precio'}><input name="precio" type="number" min={0} required defaultValue={(v.precio ?? '') as string} className="campo" /></Campo>
+      <Campo etiqueta={mod === 'Renta' ? 'Renta mensual' : 'Precio'}><input name="precio" type="number" step="0.01" min={0} required defaultValue={(v.precio ?? '') as string} className="campo" /></Campo>
       <Campo etiqueta="Moneda"><select name="moneda" defaultValue={(v.moneda as string) ?? 'MXN'} className="campo"><option>MXN</option><option>USD</option></select></Campo>
       {mod === 'Renta' && (<>
-        <Campo etiqueta="Depósito"><input name="deposito" type="number" min={0} defaultValue={(v.deposito ?? '') as string} className="campo" /></Campo>
-        <Campo etiqueta="Mantenimiento"><input name="mantenimiento" type="number" min={0} defaultValue={(v.mantenimiento ?? '') as string} className="campo" /></Campo>
+        <Campo etiqueta="Depósito"><input name="deposito" type="number" step="0.01" min={0} defaultValue={(v.deposito ?? '') as string} className="campo" /></Campo>
+        <Campo etiqueta="Mantenimiento"><input name="mantenimiento" type="number" step="0.01" min={0} defaultValue={(v.mantenimiento ?? '') as string} className="campo" /></Campo>
         <Campo etiqueta="Plazo mínimo (meses)"><input name="plazo_minimo_meses" type="number" min={1} defaultValue={(v.plazo_minimo_meses ?? '') as string} className="campo" /></Campo>
       </>)}
       <Campo etiqueta="Condiciones comerciales" className="sm:col-span-3"><textarea name="condiciones" rows={2} defaultValue={(v.condiciones ?? '') as string} className="campo" /></Campo>

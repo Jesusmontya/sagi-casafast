@@ -3,7 +3,9 @@ import { UnidadDeTrabajo } from '@/infrastructure/database/unidad-de-trabajo';
 import { registrarAuditoria } from '@/infrastructure/repositories/auditoria.repository';
 import { autorizacion, Actor } from '../services/autorizacion.service';
 import { PERMISOS } from '@/domain/enums';
-import { NoEncontradoError, ReglaNegocioError } from '@/domain/errors';
+import { NoEncontradoError, ReglaNegocioError, ValidacionError } from '@/domain/errors';
+import { passwordTemporalSchema } from '@/lib/validations/schemas';
+import bcrypt from 'bcryptjs';
 
 export async function matrizPermisos(actor: Actor) {
   const { ctx } = await autorizacion.autorizar(actor, PERMISOS.GERENCIA_CONSULTAR);
@@ -31,5 +33,33 @@ export async function alternarPermisoRol(actor: Actor, rolId: string, permisoId:
       usuarioId: ctx.usuarioId, accion: otorgar ? 'permiso.otorgar' : 'permiso.revocar', entidad: 'RolPermiso',
       registroId: `${rol.nombre}:${permiso.codigo}`, detalle: { rol: rol.nombre, permiso: permiso.codigo },
     });
+  });
+}
+
+/** Asigna una contraseña temporal (p. ej. tras una solicitud de recuperación). Auditado; nunca se guarda en claro. */
+export async function asignarContrasenaTemporal(actor: Actor, usuarioId: string, password: string) {
+  const { ctx } = await autorizacion.autorizar(actor, PERMISOS.PERMISOS_ADMINISTRAR);
+  const r = passwordTemporalSchema.safeParse(password);
+  if (!r.success) throw new ValidacionError('La contraseña no cumple la política mínima.', r.error.issues.map((i) => i.message));
+  const u = await prisma.usuario.findUnique({ where: { usuario_id: usuarioId }, include: { empleado: true } });
+  if (!u?.empleado) throw new NoEncontradoError('Empleado');
+  const hash = await bcrypt.hash(r.data, 12);
+  return new UnidadDeTrabajo().iniciarTransaccion(async ({ tx }) => {
+    await tx.usuario.update({ where: { usuario_id: usuarioId }, data: { password_hash: hash, acceso_habilitado: true } });
+    await registrarAuditoria(tx, { usuarioId: ctx.usuarioId, accion: 'usuario.password_temporal', entidad: 'Usuario', registroId: usuarioId, detalle: { correo: u.correo } });
+  });
+}
+
+/** Activa / desactiva la cuenta o el acceso de un empleado. No permite bloquearse a uno mismo. */
+export async function cambiarEstadoUsuario(actor: Actor, usuarioId: string, cambios: { activo?: boolean; acceso?: boolean }) {
+  const { ctx } = await autorizacion.autorizar(actor, PERMISOS.PERMISOS_ADMINISTRAR);
+  if (usuarioId === ctx.usuarioId && (cambios.activo === false || cambios.acceso === false))
+    throw new ReglaNegocioError('AUTOBLOQUEO', 'No puedes desactivar tu propia cuenta.');
+  const u = await prisma.usuario.findUnique({ where: { usuario_id: usuarioId }, include: { empleado: true } });
+  if (!u?.empleado) throw new NoEncontradoError('Empleado');
+  const data = { ...(cambios.activo !== undefined ? { activo: cambios.activo } : {}), ...(cambios.acceso !== undefined ? { acceso_habilitado: cambios.acceso } : {}) };
+  return new UnidadDeTrabajo().iniciarTransaccion(async ({ tx }) => {
+    await tx.usuario.update({ where: { usuario_id: usuarioId }, data });
+    await registrarAuditoria(tx, { usuarioId: ctx.usuarioId, accion: 'usuario.estado', entidad: 'Usuario', registroId: usuarioId, detalle: { correo: u.correo, ...data } });
   });
 }

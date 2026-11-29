@@ -1,60 +1,52 @@
 import { obtenerSesion } from '@/lib/auth/sesion';
 import { ConsultaController } from '@/application/controllers';
-import { Aviso, Campo, Card, Dato, Encabezado, Insignia, Vacio, claseBoton, fmtFecha, fmtMoneda, urlArchivo, SinPermiso } from '@/components/shared/ui';
+import { Aviso, Campo, Card, Dato, Encabezado, Insignia, Vacio, fmtFecha, fmtMoneda, urlArchivo, SinPermiso } from '@/components/shared/ui';
 import { AccionEnModal, BotonAccion, BotonEnviar, FormAccion, InputArchivo } from '@/components/shared/formularios';
 import { ESTADO_EXPEDIENTE_LABEL, ESTADO_OPERACION_LABEL, tituloInmueble } from '@/domain/entities/labels';
 import { nombreRequisito } from '@/domain/rules/expediente';
 import { PERMISOS } from '@/domain/enums';
+import { CamposEvaluacion, SelectorExpediente } from '@/components/shared/formularios-dinamicos';
 import { avanceAccion, cerrarAccion, documentoAccion, evaluacionAccion, revisarAccion } from '../acciones';
 
 export const metadata = { title: 'Expedientes y operaciones' };
 const iso = (d: Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 
-export default async function Expedientes({ searchParams }: { searchParams: Promise<{ op?: string; exp?: string }> }) {
+export default async function Expedientes({ searchParams }: { searchParams: Promise<{ op?: string; exp?: string; sel?: string }> }) {
   const s = await obtenerSesion();
   if (!s.tiene(PERMISOS.OPERACION_CONSULTAR) && !s.tiene(PERMISOS.DOCUMENTO_CONSULTAR)) return <SinPermiso />;
   const p = await searchParams;
+  // Respaldo sin JavaScript: el formulario envía ?sel=op:<id> o ?sel=exp:<id>.
+  if (p.sel) { const [k, v] = p.sel.split(":"); if (k === "op" && v) p.op = v; if (k === "exp" && v) { p.exp = v; p.op = undefined; } }
   const [ops, capt] = await Promise.all([
-    s.tiene(PERMISOS.OPERACION_CONSULTAR) ? ConsultaController.operaciones(s.actor) : [],
-    s.tiene(PERMISOS.DOCUMENTO_CONSULTAR) ? ConsultaController.expedientesCaptacion(s.actor) : [],
+    s.tiene(PERMISOS.OPERACION_CONSULTAR) ? ConsultaController.operaciones(s.actor, s.filtroSucursal) : [],
+    s.tiene(PERMISOS.DOCUMENTO_CONSULTAR) ? ConsultaController.expedientesCaptacion(s.actor, s.filtroSucursal) : [],
   ]);
   const opId = p.exp ? null : p.op ?? ops[0]?.operacion_id;
   const det = opId ? await ConsultaController.detalleOperacion(s.actor, opId) : null;
   const expId = p.exp ?? det?.op.expediente_id;
   const exp = expId && s.tiene(PERMISOS.DOCUMENTO_CONSULTAR) ? await ConsultaController.detalleExpediente(s.actor, expId) : null;
   const faltantes = det && det.op.estado === 'EnProceso' ? await ConsultaController.verificarCierre(s.actor, det.op.operacion_id) : [];
-  const externos = await ConsultaController.participantesExternos();
+  const [externos, clientes] = await Promise.all([ConsultaController.participantesExternos(), det?.op.tipo === "Arrendamiento" ? ConsultaController.clientes(s.actor) : Promise.resolve([])]);
   const actual = p.exp ? `exp:${p.exp}` : opId ? `op:${opId}` : '';
 
   return (
     <>
       <Encabezado titulo="Expedientes y cierre de operación" subtitulo="Revisión documental, evaluaciones externas y formalización."
-        acciones={
-          <form className="flex gap-2" action="/expedientes">
-            <select name="sel" defaultValue={actual} className="campo min-w-72" id="sel-exp">
-              <optgroup label="Operaciones">{ops.map((o) => <option key={o.operacion_id} value={`op:${o.operacion_id}`}>{o.folio} · {o.tipo} {o.inmueble.clave} · {ESTADO_OPERACION_LABEL[o.estado]}</option>)}</optgroup>
-              <optgroup label="Expedientes de captación">{capt.map((e) => <option key={e.expediente_id} value={`exp:${e.expediente_id}`}>{e.folio} · Captación {e.inmueble?.clave}</option>)}</optgroup>
-            </select>
-            <SelectorScript />
-            <button className={claseBoton('secundario')}>Abrir</button>
-          </form>
-        } />
+        acciones={<SelectorExpediente actual={actual} grupos={[
+          { etiqueta: "Operaciones", opciones: ops.map((o) => ({ id: `op:${o.operacion_id}`, texto: `${o.folio} · ${o.tipo} ${o.inmueble.clave} · ${ESTADO_OPERACION_LABEL[o.estado]}` })) },
+          { etiqueta: "Expedientes de captación", opciones: capt.map((e) => ({ id: `exp:${e.expediente_id}`, texto: `${e.folio} · Captación ${e.inmueble?.clave ?? ""}` })) },
+        ]} />} />
       {!exp && !det ? <Vacio titulo="No hay operaciones ni expedientes en tu ámbito" texto="Inicia una operación desde Clientes y seguimientos." /> : (
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="space-y-5">
             {exp ? <Documentos exp={exp} /> : <Card titulo="Documentos"><p className="text-sm text-tenue">Sin permiso para consultar documentos.</p></Card>}
             {exp && exp.exp.seguimiento_id && <Evaluaciones exp={exp} externos={externos} />}
           </div>
-          <div className="space-y-5">{det ? <Operacion det={det} faltantes={faltantes} externos={externos} /> : <Card titulo="Expediente de captación"><p className="text-sm text-tenue">Este expediente valida la publicación de {exp?.exp.inmueble?.clave}. Las operaciones se gestionan al seleccionar una operación.</p></Card>}</div>
+          <div className="space-y-5">{det ? <Operacion det={det} faltantes={faltantes} externos={externos} clientes={clientes.map((c) => ({ id: c.usuario_id, nombre: c.usuario.nombre }))} /> : <Card titulo="Expediente de captación"><p className="text-sm text-tenue">Este expediente valida la publicación de {exp?.exp.inmueble?.clave}. Las operaciones se gestionan al seleccionar una operación.</p></Card>}</div>
         </div>
       )}
     </>
   );
-}
-
-/** Convierte la opción elegida en ?op= o ?exp= (navegación por GET, sin estado local). */
-function SelectorScript() {
-  return <script dangerouslySetInnerHTML={{ __html: `document.getElementById('sel-exp')?.form?.addEventListener('submit',function(e){e.preventDefault();var v=this.sel.value.split(':');location.href='/expedientes?'+v[0]+'='+v[1];});` }} />;
 }
 
 type Exp = NonNullable<Awaited<ReturnType<typeof ConsultaController.detalleExpediente>>>;
@@ -117,13 +109,11 @@ function Evaluaciones({ exp, externos }: { exp: Exp; externos: Externos }) {
       <AccionEnModal boton="+ Registrar" tam="sm" titulo="Registrar evaluación externa" action={evaluacionAccion}>
         <input type="hidden" name="expediente_id" value={exp.exp.expediente_id} />
         <div className="grid grid-cols-2 gap-3">
-          <Campo etiqueta="Tipo"><select name="tipo" className="campo"><option value="avaluo">Avalúo (valuador)</option><option value="credito">Crédito (entidad financiera)</option><option value="investigacion">Investigación (investigadora)</option></select></Campo>
-          <Campo etiqueta="Participante"><select name="externo_id" className="campo">{externos.filter((e) => e.tipo !== 'notario').map((e) => <option key={e.externo_id} value={e.externo_id}>{e.nombre_razon_social} · {e.tipo.replace('_', ' ')}</option>)}</select></Campo>
+          <CamposEvaluacion externos={externos.filter((e) => e.tipo !== "notario").map((e) => ({ id: e.externo_id, nombre: e.nombre_razon_social, tipo: e.tipo }))} />
           <Campo etiqueta="Referencia"><input name="referencia" required className="campo" /></Campo>
           <Campo etiqueta="Resultado"><select name="resultado" className="campo"><option value="">Pendiente</option><option>Aprobado</option><option>Validado</option><option>Condicionado</option><option>Rechazado</option></select></Campo>
           <Campo etiqueta="Fecha solicitud"><input name="fecha_solicitud" type="date" required className="campo" /></Campo>
           <Campo etiqueta="Fecha resultado"><input name="fecha_resultado" type="date" className="campo" /></Campo>
-          <Campo etiqueta="Valor de avalúo"><input name="valor_avaluo" type="number" min={0} className="campo" /></Campo>
         </div>
         <InputArchivo name="evidencia" etiqueta="Evidencia" requerido />
       </AccionEnModal>
@@ -146,7 +136,7 @@ function Evaluaciones({ exp, externos }: { exp: Exp; externos: Externos }) {
 }
 
 type Det = NonNullable<Awaited<ReturnType<typeof ConsultaController.detalleOperacion>>>;
-function Operacion({ det, faltantes, externos }: { det: Det; faltantes: string[]; externos: Externos }) {
+function Operacion({ det, faltantes, externos, clientes }: { det: Det; faltantes: string[]; externos: Externos; clientes: { id: string; nombre: string }[] }) {
   const { op, apartado, puede } = det;
   const parte = (papel: string) => op.partes.filter((x) => x.papel === papel).map((x) => x.cliente.usuario.nombre).join(', ') || '—';
   const editable = puede.editar && op.estado === 'EnProceso';
@@ -173,7 +163,7 @@ function Operacion({ det, faltantes, externos }: { det: Det; faltantes: string[]
         <FormAccion action={avanceAccion} className="space-y-3">
           <input type="hidden" name="operacion_id" value={op.operacion_id} /><input type="hidden" name="tipo" value={op.tipo} />
           <fieldset disabled={!editable} className="grid gap-3 sm:grid-cols-2">
-            <Campo etiqueta="Monto"><input name="monto" type="number" min={0} defaultValue={op.monto.toString()} className="campo" /></Campo>
+            <Campo etiqueta="Monto"><input name="monto" type="number" step="0.01" min={0} defaultValue={op.monto.toString()} className="campo" /></Campo>
             {op.tipo === 'Venta' ? (<>
               <Campo etiqueta="Modalidad de pago"><select name="modalidad_pago" defaultValue={v?.modalidad_pago} className="campo"><option value="contado">Contado</option><option value="financiamiento">Financiamiento</option></select></Campo>
               <Campo etiqueta="Notario"><select name="notario_id" defaultValue={f?.notario_id ?? ''} className="campo"><option value="">—</option>{notarios.map((n) => <option key={n.externo_id} value={n.externo_id}>{n.nombre_razon_social} · Notaría {n.notario!.numero_notaria}</option>)}</select></Campo>
@@ -183,12 +173,14 @@ function Operacion({ det, faltantes, externos }: { det: Det; faltantes: string[]
               <InputArchivo name="evidencia_pago" etiqueta={`Evidencia de pago${v?.evidencia_pago ? ' (cargada ✓)' : ''}`} />
               <InputArchivo name="constancia" etiqueta={`Constancia notarial${f?.evidencia ? ' (cargada ✓)' : ''}`} />
             </>) : (<>
-              <Campo etiqueta="Renta mensual"><input name="renta_mensual" type="number" min={0} defaultValue={a?.renta_mensual.toString()} className="campo" /></Campo>
+              <Campo etiqueta="Renta mensual"><input name="renta_mensual" type="number" step="0.01" min={0} defaultValue={a?.renta_mensual.toString()} className="campo" /></Campo>
               <Campo etiqueta="Fecha de inicio"><input name="inicio" type="date" defaultValue={iso(a?.inicio)} className="campo" /></Campo>
               <Campo etiqueta="Fecha de fin"><input name="fin" type="date" defaultValue={iso(a?.fin)} className="campo" /></Campo>
-              <Campo etiqueta="Depósito"><input name="deposito" type="number" min={0} defaultValue={a?.deposito.toString()} className="campo" /></Campo>
-              <Campo etiqueta="Mantenimiento"><input name="mantenimiento" type="number" min={0} defaultValue={a?.mantenimiento.toString()} className="campo" /></Campo>
+              <Campo etiqueta="Depósito"><input name="deposito" type="number" step="0.01" min={0} defaultValue={a?.deposito.toString()} className="campo" /></Campo>
+              <Campo etiqueta="Mantenimiento"><input name="mantenimiento" type="number" step="0.01" min={0} defaultValue={a?.mantenimiento.toString()} className="campo" /></Campo>
               <Campo etiqueta="Fecha de firma del contrato"><input name="fecha_firma_contrato" type="date" defaultValue={iso(op.contrato?.fecha_firma)} className="campo" /></Campo>
+              <Campo etiqueta="Aval"><select name="aval_id" defaultValue={op.partes.find((x) => x.papel === "aval")?.cliente_id ?? ""} className="campo"><option value="">Sin aval</option>{clientes.filter((c) => !op.partes.some((x) => x.cliente_id === c.id && x.papel !== "aval")).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></Campo>
+              <div />
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="aceptacion_propietario" defaultChecked={a?.aceptacion_propietario} /> Aceptación del propietario</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="aceptacion_arrendatario" defaultChecked={a?.aceptacion_arrendatario} /> Aceptación del arrendatario</label>
               <InputArchivo name="contrato" etiqueta={`Contrato firmado${op.contrato?.evidencia ? ' (cargado ✓)' : ''}`} />

@@ -6,17 +6,18 @@ import { AccionEnModal, FormAccion, BotonEnviar } from '@/components/shared/form
 import { ESTADO_SOLICITUD_LABEL, TIPO_SOLICITUD_LABEL, tituloInmueble } from '@/domain/entities/labels';
 import { describirCriterios, CriteriosBusqueda } from '@/domain/rules/alertas';
 import { PERMISOS, TIPOS_INTERACCION } from '@/domain/enums';
+import { CamposCliente, CamposSolicitud } from '@/components/shared/formularios-dinamicos';
 import { apartarAccion, cancelarApartadoAccion, iniciarOperacionAccion, interaccionAccion, solicitudAccion, visitaAccion } from '../acciones';
 import crypto from 'node:crypto';
 
 export const metadata = { title: 'Clientes y seguimientos' };
-const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+import { aLocalInput as local } from '@/lib/utils/fechas';
 
-export default async function Clientes({ searchParams }: { searchParams: Promise<{ q?: string; s?: string; nueva?: string }> }) {
+export default async function Clientes({ searchParams }: { searchParams: Promise<{ q?: string; s?: string; nueva?: string; inmueble?: string }> }) {
   const s = await obtenerSesion();
   if (!s.tiene(PERMISOS.SOLICITUD_CONSULTAR)) return <SinPermiso />;
-  const { q = '', s: sel } = await searchParams;
-  const lista = await ConsultaController.listarSolicitudes(s.actor, q);
+  const { q = "", s: sel, nueva, inmueble: inmuebleInicial } = await searchParams;
+  const lista = await ConsultaController.listarSolicitudes(s.actor, q, false, s.filtroSucursal);
   const actualId = sel ?? lista[0]?.solicitud_id;
   const det = actualId ? await ConsultaController.detalleSolicitud(s.actor, actualId) : null;
   const [clientes, inmuebles, sucursales] = await Promise.all([ConsultaController.clientes(s.actor), ConsultaController.inmuebles(s.actor), ConsultaController.sucursalesOperables(s.actor)]);
@@ -27,20 +28,16 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         acciones={<>
           <BotonLink href="/clientes/alertas" variante="secundario">Alertas de búsqueda</BotonLink>
           {s.tiene(PERMISOS.SOLICITUD_CREAR) && (
-            <AccionEnModal boton="Nueva solicitud" variante="primario" titulo="Nueva solicitud" action={solicitudAccion} redirigir={(r) => `/clientes?s=${(r.datos as { solicitud_id: string }).solicitud_id}`}>
-              <div className="grid grid-cols-2 gap-3">
-                <Campo etiqueta="Tipo"><select name="tipo" className="campo">{Object.entries(TIPO_SOLICITUD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Campo>
-                <Campo etiqueta="Sucursal"><select name="sucursal_id" defaultValue={s.sucursalActiva?.id} className="campo">{sucursales.map((x) => <option key={x.sucursal_id} value={x.sucursal_id}>{x.nombre}</option>)}</select></Campo>
-              </div>
-              <Campo etiqueta="Cliente existente"><select name="cliente_id" className="campo"><option value="">— Registrar nuevo —</option>{clientes.map((c) => <option key={c.usuario_id} value={c.usuario_id}>{c.usuario.nombre}</option>)}</select></Campo>
-              <div className="grid grid-cols-3 gap-3"><Campo etiqueta="Nombre (nuevo)"><input name="nombre" className="campo" /></Campo><Campo etiqueta="Teléfono"><input name="telefono" className="campo" /></Campo><Campo etiqueta="Correo"><input name="correo" type="email" className="campo" /></Campo></div>
-              <Campo etiqueta="Inmueble (opcional para búsquedas)"><select name="inmueble_id" className="campo"><option value="">— Búsqueda abierta —</option>{inmuebles.map((i) => <option key={i.inmueble_id} value={i.inmueble_id}>{i.clave} · {tituloInmueble(i.descripcion)}</option>)}</select></Campo>
+            <AccionEnModal abiertoInicial={nueva === "1"} boton="Nueva solicitud" variante="primario" titulo="Nueva solicitud" action={solicitudAccion} redirigir={(r) => `/clientes?s=${(r.datos as { solicitud_id: string }).solicitud_id}`}>
+              <CamposSolicitud tipos={Object.entries(TIPO_SOLICITUD_LABEL)} sucursales={sucursales.map((x) => ({ id: x.sucursal_id, texto: x.nombre }))} sucursalInicial={inmuebles.find((i) => i.inmueble_id === inmuebleInicial)?.sucursal_id ?? s.sucursalActiva?.id}
+                inmuebleInicial={inmuebleInicial} inmuebles={inmuebles.map((i) => ({ id: i.inmueble_id, texto: `${i.clave} · ${tituloInmueble(i.descripcion)}` }))} />
+              <CamposCliente clientes={clientes.map((c) => ({ id: c.usuario_id, texto: c.usuario.nombre }))} />
               <p className="etiqueta">Criterios de búsqueda</p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <input name="colonia" placeholder="Zona" className="campo" />
                 <select name="c_tipo" className="campo"><option value="">Tipo</option>{['Casa', 'Departamento', 'Local', 'Terreno'].map((t) => <option key={t}>{t}</option>)}</select>
                 <select name="c_modalidad" className="campo"><option value="">Modalidad</option><option>Venta</option><option>Renta</option></select>
-                <input name="precioMax" type="number" min={0} placeholder="Precio máx." className="campo" />
+                <input name="precioMax" type="number" step="0.01" min={0} placeholder="Precio máx." className="campo" />
               </div>
             </AccionEnModal>
           )}

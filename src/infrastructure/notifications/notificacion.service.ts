@@ -6,7 +6,16 @@ export interface Aviso {
   mensaje: string;
   entidad: string;
   registroId: string;
+  /** Ruta de la app a la que lleva el aviso. */
+  href?: string;
 }
+
+const RUTA_POR_ENTIDAD: Record<string, (id: string) => string> = {
+  Inmueble: (id) => `/inmuebles/${id}`,
+  Operacion: (id) => `/expedientes?op=${id}`,
+  Expediente: (id) => `/expedientes?exp=${id}`,
+  Solicitud: (id) => `/clientes?s=${id}`,
+};
 
 /** Canal de entrega intercambiable (correo, SMS, push…). Por defecto registra en consola. */
 export interface CanalNotificacion {
@@ -36,7 +45,7 @@ export class NotificacionService {
           accion: 'notificacion.enviada',
           entidad: a.entidad,
           registro_id: a.registroId,
-          detalle: JSON.stringify({ titulo: a.titulo, mensaje: a.mensaje }),
+          detalle: JSON.stringify({ titulo: a.titulo, mensaje: a.mensaje, href: a.href ?? RUTA_POR_ENTIDAD[a.entidad]?.(a.registroId) }),
         },
       });
     } catch (err) {

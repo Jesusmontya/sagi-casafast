@@ -1,10 +1,14 @@
 import { z } from 'zod';
+import { deLocalInput, finDelDia } from '@/lib/utils/fechas';
 import { ESTADOS_FISICOS, ESTADOS_LEGALES, TIPOS_INTERACCION } from '@/domain/enums';
 
 const uuid = z.string().uuid('Identificador inválido');
 const noNeg = (campo: string) => z.coerce.number({ invalid_type_error: `${campo} debe ser numérico` }).min(0, `${campo} no puede ser negativo`);
 const entero = (campo: string) => noNeg(campo).int(`${campo} debe ser entero`);
 const fecha = (campo: string) => z.coerce.date({ invalid_type_error: `${campo} inválida` });
+/** Fecha de un input sin zona (datetime-local): se interpreta en hora de Monterrey. */
+const fechaLocal = (campo: string) =>
+  z.preprocess((v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(v) ? deLocalInput(v) : v), fecha(campo));
 const textoOpcional = z.string().trim().optional().transform((v) => (v ? v : undefined));
 const numeroOpcional = (campo: string) =>
   z.union([z.literal(''), z.null(), z.undefined(), noNeg(campo)]).transform((v) => (v === '' || v === null || v === undefined ? null : Number(v)));
@@ -74,10 +78,10 @@ export const propietarioSchema = z.object({
   .refine((v) => !v.fecha_fin || v.fecha_fin >= v.fecha_inicio, { message: 'La vigencia final debe ser posterior al inicio', path: ['fecha_fin'] });
 
 export const inspeccionSchema = z.object({
-  fecha: fecha('Fecha'),
+  fecha: fechaLocal('Fecha'),
   habitable: z.coerce.boolean(),
   observaciones: z.string().trim().min(3, 'Describe el resultado de la inspección'),
-}).refine((v) => v.fecha.getTime() <= Date.now() + 60_000, { message: 'La inspección no puede tener fecha futura', path: ['fecha'] });
+}).refine((v) => v.fecha.getTime() <= finDelDia().getTime(), { message: 'La inspección no puede tener fecha futura', path: ['fecha'] });
 
 export const criteriosSchema = z.object({
   colonia: textoOpcional,
@@ -106,16 +110,16 @@ export const solicitudSchema = z.object({
 
 export const interaccionSchema = z.object({
   tipo: z.enum(TIPOS_INTERACCION),
-  fecha: fecha('Fecha y hora'),
+  fecha: fechaLocal('Fecha y hora'),
   descripcion: z.string().trim().min(3, 'Las notas son obligatorias'),
   proxima_accion: z.string().trim().max(250).default(''),
-  proxima_fecha: z.union([z.literal(''), z.null(), z.undefined(), fecha('Próxima fecha')]).transform((v) => (v ? (v as Date) : null)),
+  proxima_fecha: z.union([z.literal(''), z.null(), z.undefined(), fechaLocal('Próxima fecha')]).transform((v) => (v ? (v as Date) : null)),
   inmueble_id: z.union([uuid, z.literal(''), z.undefined()]).transform((v) => v || null),
 }).refine((v) => !v.proxima_fecha || v.proxima_fecha >= v.fecha, { message: 'La próxima fecha debe ser posterior', path: ['proxima_fecha'] });
 
 export const apartadoSchema = z.object({
-  inicio: fecha('Inicio'),
-  vencimiento: fecha('Vencimiento'),
+  inicio: fechaLocal('Inicio'),
+  vencimiento: fechaLocal('Vencimiento'),
 });
 
 export const cancelarApartadoSchema = z.object({ motivo: z.string().trim().min(5, 'El motivo de cancelación es obligatorio') });
@@ -181,3 +185,13 @@ export type FiltrosCatalogo = z.infer<typeof filtrosCatalogoSchema>;
 export function erroresZod(e: z.ZodError): string[] {
   return e.issues.map((i) => i.message);
 }
+
+/** Política mínima para contraseñas temporales asignadas por gerencia. */
+export const passwordTemporalSchema = z
+  .string()
+  .min(10, 'La contraseña debe tener al menos 10 caracteres')
+  .max(72, 'La contraseña no puede exceder 72 caracteres')
+  .regex(/[a-z]/, 'Debe incluir una letra minúscula')
+  .regex(/[A-Z]/, 'Debe incluir una letra mayúscula')
+  .regex(/\d/, 'Debe incluir un número')
+  .regex(/[^A-Za-z0-9]/, 'Debe incluir un símbolo');

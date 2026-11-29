@@ -78,8 +78,8 @@ export function Modal({ abierto, alCerrar, titulo, children, ancho = 'max-w-lg' 
 }
 
 /** Botón que abre un modal con un formulario de acción; se cierra al tener éxito. */
-export function AccionEnModal({ boton, titulo, action, children, variante = 'secundario', tam = 'md', ancho, deshabilitado, botonEnviar = 'Guardar', varianteEnviar = 'primario', redirigir }: { boton: ReactNode; titulo: ReactNode; action: Accion; children: ReactNode; variante?: 'primario' | 'secundario' | 'exito' | 'peligro' | 'fantasma'; tam?: 'sm' | 'md'; ancho?: string; deshabilitado?: boolean; botonEnviar?: ReactNode; varianteEnviar?: 'primario' | 'exito' | 'peligro'; redirigir?: (r: Extract<Resultado, { ok: true }>) => string | null }) {
-  const [abierto, setAbierto] = useState(false);
+export function AccionEnModal({ boton, titulo, action, children, variante = 'secundario', tam = 'md', ancho, deshabilitado, botonEnviar = "Guardar", varianteEnviar = "primario", redirigir, abiertoInicial = false }: { abiertoInicial?: boolean; boton: ReactNode; titulo: ReactNode; action: Accion; children: ReactNode; variante?: 'primario' | 'secundario' | 'exito' | 'peligro' | 'fantasma'; tam?: 'sm' | 'md'; ancho?: string; deshabilitado?: boolean; botonEnviar?: ReactNode; varianteEnviar?: 'primario' | 'exito' | 'peligro'; redirigir?: (r: Extract<Resultado, { ok: true }>) => string | null }) {
+  const [abierto, setAbierto] = useState(abiertoInicial);
   return (
     <>
       <Boton type="button" variante={variante} tam={tam} onClick={() => setAbierto(true)} disabled={deshabilitado}>{boton}</Boton>

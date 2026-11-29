@@ -27,7 +27,7 @@ function useFuera<T extends HTMLElement>(cerrar: () => void) {
   return ref;
 }
 
-type Aviso = { titulo: string; mensaje: string; fecha: string; tipo: 'aviso' | 'alerta' | 'tarea' };
+type Aviso = { titulo: string; mensaje: string; fecha: string; tipo: 'aviso' | 'alerta' | 'tarea'; href?: string };
 
 export function BarraSuperior({ usuario, sucursales, activa, avisos }: { usuario: { nombre: string; correo: string; rol: string }; sucursales: { id: string; nombre: string; clave: string; alcance: string }[]; activa: string | null; avisos: Aviso[] }) {
   const ruta = usePathname();
@@ -69,7 +69,7 @@ export function BarraSuperior({ usuario, sucursales, activa, avisos }: { usuario
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Sucursal activa
                 <select name="sucursal" defaultValue={activa ?? ''} onChange={(e) => e.currentTarget.form?.requestSubmit()} className="bg-transparent text-xs font-semibold text-marino outline-none">
-                  {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre} ({s.clave})</option>)}
+                  <option value="todas">Todas las sucursales</option>{sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre} ({s.clave})</option>)}
                 </select>
               </label>
             </form>
@@ -92,12 +92,14 @@ export function BarraSuperior({ usuario, sucursales, activa, avisos }: { usuario
                 <ul className="max-h-96 divide-y divide-borde overflow-y-auto">
                   {avisos.length === 0 && <li className="px-4 py-6 text-center text-sm text-tenue">Sin notificaciones pendientes.</li>}
                   {avisos.map((a, i) => (
-                    <li key={i} className="px-4 py-2.5">
+                    <li key={i}>
+                      <Link href={a.href ?? '#'} onClick={(e) => { if (!a.href) e.preventDefault(); cerrar(); }} className={cx('block px-4 py-2.5', a.href ? 'hover:bg-slate-50' : 'cursor-default')}>
                       <p className="flex items-center gap-1.5 text-xs font-semibold text-texto">
                         <span className={cx('h-1.5 w-1.5 rounded-full', a.tipo === 'alerta' ? 'bg-amber-500' : a.tipo === 'tarea' ? 'bg-sky-500' : 'bg-slate-400')} />{a.titulo}
                       </p>
                       <p className="mt-0.5 text-xs text-tenue">{a.mensaje}</p>
                       <p className="mt-0.5 text-[10px] text-slate-400">{new Date(a.fecha).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}</p>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -142,7 +144,7 @@ export function BarraSuperior({ usuario, sucursales, activa, avisos }: { usuario
             <form action={cambiarSucursal} className="mt-2 border-t border-borde px-3 pt-3 md:hidden">
               <label className="etiqueta">Sucursal activa</label>
               <select name="sucursal" defaultValue={activa ?? ''} onChange={(e) => e.currentTarget.form?.requestSubmit()} className="campo">
-                {sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                <option value="todas">Todas las sucursales</option>{sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
               </select>
             </form>
           )}

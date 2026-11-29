@@ -10,18 +10,18 @@ import { PERMISOS } from '@/domain/enums';
 export const metadata = { title: 'Catálogo de inmuebles' };
 
 const CONTEXTUAL: Record<string, [string, (t: Tarjeta) => string]> = {
-  Disponible: ['Atender', () => '/clientes?nueva=1'],
-  Apartado: ['Expediente', () => '/expedientes'],
+  Disponible: ['Atender', (t) => `/clientes?nueva=1&inmueble=${t.id}`],
+  Apartado: ['Expediente', (t) => (t.operacionId ? `/expedientes?op=${t.operacionId}` : t.expedienteId ? `/expedientes?exp=${t.expedienteId}` : `/inmuebles/${t.id}`)],
   EnRevision: ['Validar', (t) => `/inmuebles/${t.id}`],
-  Vendida: ['Operación', () => '/expedientes'],
-  Rentada: ['Operación', () => '/expedientes'],
+  Vendida: ['Operación', (t) => (t.operacionId ? `/expedientes?op=${t.operacionId}` : `/inmuebles/${t.id}`)],
+  Rentada: ['Operación', (t) => (t.operacionId ? `/expedientes?op=${t.operacionId}` : `/inmuebles/${t.id}`)],
 };
 
 export default async function Catalogo({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const s = await obtenerSesion();
   const f = filtrosCatalogoSchema.parse(await searchParams);
-  const lista = await ConsultaController.catalogo(s.actor, f);
-  const similares = lista.length === 0 ? await ConsultaController.similares(s.actor, f) : [];
+  const lista = await ConsultaController.catalogo(s.actor, f, s.filtroSucursal);
+  const similares = lista.length === 0 ? await ConsultaController.similares(s.actor, f, s.filtroSucursal) : [];
   const sel = (n: string, opts: string[], def: string) => (
     <select name={n} defaultValue={(f as Record<string, unknown>)[n] as string ?? def} className="campo">{opts.map((o) => <option key={o}>{o}</option>)}</select>
   );
@@ -34,7 +34,7 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
         {sel('tipo', ['Todos', 'Casa', 'Departamento', 'Local', 'Terreno'], 'Todos')}
         {sel('modalidad', ['Todas', 'Venta', 'Renta'], 'Todas')}
         {sel('estado', ['Disponibles', 'Todos', 'Apartado', 'En revisión', 'Vendida', 'Rentada'], 'Disponibles')}
-        <input name="precioMax" type="number" min={0} defaultValue={f.precioMax} placeholder="Precio máximo" className="campo" />
+        <input name="precioMax" type="number" step="0.01" min={0} defaultValue={f.precioMax} placeholder="Precio máximo" className="campo" />
         <button className={claseBoton()}>Buscar</button>
         <Link href="/inmuebles" className={claseBoton('secundario')}>Limpiar filtros</Link>
       </form>

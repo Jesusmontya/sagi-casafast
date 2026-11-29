@@ -1,12 +1,13 @@
 import { obtenerSesion } from '@/lib/auth/sesion';
 import { ConsultaController } from '@/application/controllers';
 import { Aviso, BotonLink, Campo, Card, Dato, Encabezado, Insignia, fmtFecha, urlArchivo } from '@/components/shared/ui';
-import { AccionEnModal, BotonEnviar, FormAccion, InputArchivo } from '@/components/shared/formularios';
+import { AccionEnModal, BotonAccion, BotonEnviar, FormAccion, InputArchivo } from '@/components/shared/formularios';
+import { CamposCliente } from '@/components/shared/formularios-dinamicos';
 import { CamposCondiciones, CamposDimensiones, CamposGenerales } from '@/components/inmuebles/campos-inmueble';
 import { DISPONIBILIDAD_LABEL, cuerpoDescripcion, tituloInmueble } from '@/domain/entities/labels';
 import { nombreRequisito } from '@/domain/rules/expediente';
 import { esVigente } from '@/domain/rules/propietarios';
-import { autorizarPropietarioAccion, editarAccion, inspeccionAccion, multimediaAccion, propietarioAccion, publicarAccion } from '../../acciones';
+import { autorizarPropietarioAccion, editarAccion, inspeccionAccion, multimediaAccion, principalAccion, propietarioAccion, publicarAccion, retirarPublicacionAccion } from '../../acciones';
 
 export default async function Ficha({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -34,6 +35,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         subtitulo={tituloInmueble(inm.descripcion)}
         acciones={<>
           {f.puedeEditar && <button form="ficha" type="submit" className="h-9 rounded-md border border-borde bg-white px-4 text-sm font-medium text-marino hover:bg-slate-50">Guardar cambios</button>}
+          {f.puedePublicar && pub?.estado === "Activa" && <BotonAccion action={retirarPublicacionAccion} campos={{ inmueble_id: id }} variante="peligro" tam="md" confirmar="¿Retirar la publicación del catálogo?">Retirar publicación</BotonAccion>}
           {f.puedePublicar && pub?.estado !== 'Activa' && (
             <FormAccion action={publicarAccion}><input type="hidden" name="inmueble_id" value={id} /><BotonEnviar variante="exito" pendiente="Validando…">Publicar en catálogo</BotonEnviar></FormAccion>
           )}
@@ -68,8 +70,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           <Card titulo="Propietarios" accion={f.puedeEditar && (
             <AccionEnModal boton="+ Agregar" tam="sm" titulo="Agregar propietario" action={propietarioAccion}>
               <input type="hidden" name="inmueble_id" value={id} />
-              <Campo etiqueta="Cliente existente"><select name="cliente_id" className="campo"><option value="">— Registrar nuevo —</option>{clientes.map((c) => <option key={c.usuario_id} value={c.usuario_id}>{c.usuario.nombre}</option>)}</select></Campo>
-              <div className="grid grid-cols-2 gap-3"><Campo etiqueta="Nombre (nuevo)"><input name="nombre" className="campo" /></Campo><Campo etiqueta="Teléfono"><input name="telefono" className="campo" /></Campo><Campo etiqueta="Correo"><input name="correo" type="email" className="campo" /></Campo><Campo etiqueta="Identificación"><input name="referencia" className="campo" /></Campo></div>
+              <CamposCliente conIdentificacion clientes={clientes.map((c) => ({ id: c.usuario_id, texto: c.usuario.nombre }))} />
               <div className="grid grid-cols-2 gap-3"><Campo etiqueta="Porcentaje"><input name="porcentaje" type="number" step="0.01" min={0.01} max={100} required className="campo" /></Campo><Campo etiqueta="Vigente desde"><input name="fecha_inicio" type="date" required className="campo" /></Campo></div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="autoriza" /> Autoriza la comercialización</label>
               <InputArchivo name="evidencia" etiqueta="Evidencia de autorización" />
@@ -107,10 +108,13 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
             {inm.multimedia.length === 0 ? <p className="text-sm text-tenue">Sin fotos ni planos.</p> : (
               <div className="grid grid-cols-3 gap-2">
                 {inm.multimedia.map((m) => (
-                  <a key={m.multimedia_id} href={urlArchivo(m.ruta)!} target="_blank" className={`relative aspect-square overflow-hidden rounded border ${m.es_principal ? 'col-span-3 aspect-[16/9] border-marino' : 'border-borde'}`}>
+                  <div key={m.multimedia_id} className={`relative aspect-square overflow-hidden rounded border ${m.es_principal ? 'col-span-3 aspect-[16/9] border-marino' : 'border-borde'}`}>
+                    <a href={urlArchivo(m.ruta)!} target="_blank" className="block h-full w-full">
                     {m.ruta.endsWith('.pdf') ? <span className="grid h-full place-items-center text-xs text-tenue">Plano PDF</span> : <img src={urlArchivo(m.ruta)!} alt={m.tipo} className="h-full w-full object-cover" />}
                     <span className="absolute bottom-1 left-1 rounded bg-white/90 px-1.5 text-[10px] font-medium">{m.es_principal ? 'Principal' : m.tipo}</span>
-                  </a>
+                    </a>
+                    {f.puedeEditar && !m.es_principal && m.tipo === "foto" && <BotonAccion action={principalAccion} campos={{ multimedia_id: m.multimedia_id }} className="absolute right-1 top-1">Hacer principal</BotonAccion>}
+                  </div>
                 ))}
               </div>
             )}

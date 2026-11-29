@@ -78,4 +78,6 @@ export const OperacionController = {
 /** Administración de roles y permisos (Gerencia, sólo con permisos.administrar). */
 export const AdministracionController = {
   alternarPermisoRol: permisos.alternarPermisoRol,
+  asignarContrasenaTemporal: permisos.asignarContrasenaTemporal,
+  cambiarEstadoUsuario: permisos.cambiarEstadoUsuario,
 };

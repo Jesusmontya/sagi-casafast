@@ -4,6 +4,7 @@ import { autorizacion } from '@/application/services/autorizacion.service';
 import { almacen, mimeDeRuta } from '@/infrastructure/storage/storage.service';
 import { prisma } from '@/infrastructure/database/prisma';
 import { PERMISOS } from '@/domain/enums';
+import { AutorizacionError } from '@/domain/errors';
 
 /**
  * Sirve archivos del almacenamiento documental sólo a empleados autenticados.
@@ -25,7 +26,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ ruta: s
     return new NextResponse(new Uint8Array(contenido), {
       headers: { 'Content-Type': mimeDeRuta(path), 'Cache-Control': 'private, max-age=300', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' },
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof AutorizacionError) return new NextResponse(e.message, { status: ['SIN_SESION', 'USUARIO_INACTIVO'].includes(e.code) ? 401 : 403 });
     return new NextResponse('No encontrado', { status: 404 });
   }
 }
