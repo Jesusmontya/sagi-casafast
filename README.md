@@ -21,6 +21,10 @@ npm run test:e2e                  #    interfaz (Playwright; npx playwright inst
 
 En GitHub: botón **Code** → **Codespaces** → **Create codespace on main**. La primera vez tarda unos minutos: instala dependencias, levanta PostgreSQL, aplica migraciones, carga los datos demo y arranca la app en el puerto 3000 (se abre sola en una pestaña de vista previa). Los cambios se suben desde **Source Control** → Commit → Sync, y Vercel los publica automáticamente. Detén el Codespace al terminar para no gastar horas gratuitas.
 
+## Catálogo público
+
+`/catalogo` (y la raíz `/` sin sesión) muestra a compradores e inquilinos, sin cuenta, los inmuebles **Disponibles con publicación Activa**. Solo expone datos comerciales (fotos, precio, zona, medidas, características y teléfono de la sucursal); nunca propietarios, expedientes, calle/número ni coordenadas. Las fotos cargadas se sirven por `/api/publico/fotos/:id`, que valida la publicación.
+
 ## Cuentas de demostración (solo desarrollo)
 
 La contraseña de todas es `CasaFast#2026`. En la base de datos solo se guarda su hash bcrypt.

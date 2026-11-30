@@ -8,8 +8,10 @@ export const authConfig = {
   callbacks: {
     authorized({ auth, request }) {
       const { pathname } = request.nextUrl;
-      const publica = pathname.startsWith('/login') || pathname.startsWith('/recuperar') || pathname.startsWith('/api/auth') || pathname.startsWith('/api/jobs');
+      const publica = pathname.startsWith('/login') || pathname.startsWith('/recuperar') || pathname.startsWith('/api/auth') || pathname.startsWith('/api/jobs') || pathname.startsWith('/catalogo') || pathname.startsWith('/api/publico');
       if (publica) return true;
+      // Visitantes sin sesión que entran a la raíz ven el catálogo público.
+      if (pathname === '/' && !auth?.user) return Response.redirect(new URL('/catalogo', request.nextUrl));
       return !!auth?.user;
     },
     jwt({ token, user }) {

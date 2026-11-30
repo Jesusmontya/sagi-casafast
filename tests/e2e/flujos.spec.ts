@@ -59,3 +59,16 @@ test('asesora: "Atender" abre la nueva solicitud con el inmueble preseleccionado
   await expect(page.getByRole('heading', { name: 'Nueva solicitud' })).toBeVisible();
   await expect(page.getByRole('dialog').locator('select[name="inmueble_id"]')).not.toHaveValue('');
 });
+
+test('catálogo público: sin cuenta, solo inmuebles publicados y sin datos privados', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForURL('**/catalogo');
+  await expect(page.getByRole('heading', { name: 'Encuentra tu próximo hogar' })).toBeVisible();
+  await expect(page.getByText('Casa en Lomas del Valle')).toBeVisible();
+  await page.getByText('Casa en Lomas del Valle').click();
+  await expect(page.getByRole('link', { name: 'WhatsApp' })).toBeVisible();
+  const html = await page.content();
+  for (const privado of ['Roberto Mendoza', 'Laura Díaz', 'EXP-', 'propietario']) expect(html).not.toContain(privado);
+  await page.goto('/inmuebles');
+  await page.waitForURL('**/login**');
+});
