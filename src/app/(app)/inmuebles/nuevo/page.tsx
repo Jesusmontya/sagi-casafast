@@ -15,7 +15,7 @@ export default async function Nuevo() {
   return (
     <>
       <Encabezado titulo="Captar inmueble" subtitulo="El inmueble queda En revisión con su expediente de captación hasta cumplir los requisitos de publicación." volver={{ href: '/inmuebles', texto: 'Volver al catálogo' }} />
-      <FormAccion action={captarAccion} className="space-y-5" redirigir={(r) => `/inmuebles/${(r.datos as { inmueble_id: string }).inmueble_id}`}>
+      <FormAccion action={captarAccion} className="space-y-5" redirigir="/inmuebles/{inmueble_id}">
         <Card titulo="Datos generales y ubicación"><CamposGenerales sucursales={sucursales} v={{ sucursal_id: s.sucursalActiva?.id, estado: 'Nuevo León', municipio: 'Monterrey' }} /></Card>
         <Card titulo="Dimensiones y características"><CamposDimensiones /></Card>
         <Card titulo="Condiciones de publicación"><CamposCondiciones /></Card>

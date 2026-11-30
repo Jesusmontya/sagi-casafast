@@ -22,8 +22,11 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
   ]);
   const sucs = sucursales.map((x) => ({ id: x.sucursal_id, nombre: x.nombre }));
   if (!sucs.some((x) => x.id === inm.sucursal_id)) sucs.unshift({ id: inm.sucursal_id, nombre: inm.sucursal.nombre });
-  const valores = { ...inm, titulo: tituloInmueble(inm.descripcion), descripcion: cuerpoDescripcion(inm.descripcion), latitud: inm.latitud?.toString(), longitud: inm.longitud?.toString(), terreno_m2: Number(inm.terreno_m2), construccion_m2: Number(inm.construccion_m2) } as never;
-  const condiciones = pub ? { ...pub, precio: pub.precio.toString(), deposito: pub.deposito?.toString(), mantenimiento: pub.mantenimiento?.toString() } as never : undefined;
+  // Sólo datos planos hacia componentes cliente (Decimal y relaciones no son serializables).
+  const plano = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+  const { propiedades: _p, caracteristicas: _c, publicaciones: _pu, inspecciones: _i, expediente: _e, apartados: _a, operaciones: _o, multimedia: _m, captador: _ca, sucursal: _s, ...base } = inm;
+  const valores = plano({ ...base, titulo: tituloInmueble(inm.descripcion), descripcion: cuerpoDescripcion(inm.descripcion), latitud: inm.latitud?.toString(), longitud: inm.longitud?.toString(), terreno_m2: Number(inm.terreno_m2), construccion_m2: Number(inm.construccion_m2) }) as never;
+  const condiciones = pub ? plano({ ...pub, autorizador: undefined, precio: pub.precio.toString(), deposito: pub.deposito?.toString(), mantenimiento: pub.mantenimiento?.toString() }) as never : undefined;
   const valorCar = (cid: string) => inm.caracteristicas.find((c) => c.caracteristica_id === cid);
   const ultima = inm.inspecciones[0];
   const exp = inm.expediente;

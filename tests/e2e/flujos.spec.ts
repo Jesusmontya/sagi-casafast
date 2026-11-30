@@ -52,3 +52,10 @@ test('gerente: KPIs desde BD y cierre de OP-041 rechazado con motivos', async ({
   await expect(page.getByText('No se puede cerrar OP-041').first()).toBeVisible();
   await expect(page.getByText('Identificación oficial del vendedor: pendiente de revisión').first()).toBeVisible();
 });
+
+test('asesora: "Atender" abre la nueva solicitud con el inmueble preseleccionado', async ({ page }) => {
+  await login(page, 'ana.torres@casafast.mx');
+  await page.getByRole('link', { name: 'Atender' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Nueva solicitud' })).toBeVisible();
+  await expect(page.getByRole('dialog').locator('select[name="inmueble_id"]')).not.toHaveValue('');
+});

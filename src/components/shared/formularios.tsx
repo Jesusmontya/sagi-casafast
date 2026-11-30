@@ -33,7 +33,7 @@ export function ResultadoAviso({ r }: { r: Resultado }) {
 }
 
 /** Formulario conectado a una Server Action; muestra éxito/errores exactos y refresca datos del servidor. */
-export function FormAccion({ id, action, children, className, alExito, resetear = false, redirigir, avisoArriba = false }: { id?: string; action: Accion; children: ReactNode; className?: string; alExito?: (r: Extract<Resultado, { ok: true }>) => void; resetear?: boolean; redirigir?: (r: Extract<Resultado, { ok: true }>) => string | null; avisoArriba?: boolean }) {
+export function FormAccion({ id, action, children, className, alExito, resetear = false, redirigir, avisoArriba = false }: { id?: string; action: Accion; children: ReactNode; className?: string; alExito?: (r: Extract<Resultado, { ok: true }>) => void; resetear?: boolean; redirigir?: string; avisoArriba?: boolean }) {
   const [estado, despachar] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
   const router = useRouter();
@@ -41,7 +41,9 @@ export function FormAccion({ id, action, children, className, alExito, resetear 
     if (estado?.ok) {
       if (resetear) ref.current?.reset();
       alExito?.(estado);
-      const destino = redirigir?.(estado);
+      // Plantilla serializable desde el servidor: "/clientes?s={solicitud_id}" toma el campo de r.datos.
+      const datos = (estado.datos ?? {}) as Record<string, unknown>;
+      const destino = redirigir?.replace(/\{(\w+)\}/g, (_, k) => encodeURIComponent(String(datos[k] ?? "")));
       if (destino) router.push(destino);
       else router.refresh();
     }
@@ -78,7 +80,7 @@ export function Modal({ abierto, alCerrar, titulo, children, ancho = 'max-w-lg' 
 }
 
 /** Botón que abre un modal con un formulario de acción; se cierra al tener éxito. */
-export function AccionEnModal({ boton, titulo, action, children, variante = 'secundario', tam = 'md', ancho, deshabilitado, botonEnviar = "Guardar", varianteEnviar = "primario", redirigir, abiertoInicial = false }: { abiertoInicial?: boolean; boton: ReactNode; titulo: ReactNode; action: Accion; children: ReactNode; variante?: 'primario' | 'secundario' | 'exito' | 'peligro' | 'fantasma'; tam?: 'sm' | 'md'; ancho?: string; deshabilitado?: boolean; botonEnviar?: ReactNode; varianteEnviar?: 'primario' | 'exito' | 'peligro'; redirigir?: (r: Extract<Resultado, { ok: true }>) => string | null }) {
+export function AccionEnModal({ boton, titulo, action, children, variante = 'secundario', tam = 'md', ancho, deshabilitado, botonEnviar = "Guardar", varianteEnviar = "primario", redirigir, abiertoInicial = false }: { abiertoInicial?: boolean; boton: ReactNode; titulo: ReactNode; action: Accion; children: ReactNode; variante?: 'primario' | 'secundario' | 'exito' | 'peligro' | 'fantasma'; tam?: 'sm' | 'md'; ancho?: string; deshabilitado?: boolean; botonEnviar?: ReactNode; varianteEnviar?: 'primario' | 'exito' | 'peligro'; redirigir?: string }) {
   const [abierto, setAbierto] = useState(abiertoInicial);
   return (
     <>

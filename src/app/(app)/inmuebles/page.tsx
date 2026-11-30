@@ -44,14 +44,14 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
           <BotonLink href="/clientes/alertas">Crear alerta de búsqueda</BotonLink>
         </Vacio>
       ) : (
-        <Cuadricula lista={lista} />
+        <Cuadricula lista={lista} puedeAtender={s.tiene(PERMISOS.SOLICITUD_CREAR)} />
       )}
-      {similares.length > 0 && (<><h2 className="mb-3 mt-8 text-sm font-semibold text-texto">Inmuebles similares</h2><Cuadricula lista={similares} /></>)}
+      {similares.length > 0 && (<><h2 className="mb-3 mt-8 text-sm font-semibold text-texto">Inmuebles similares</h2><Cuadricula lista={similares} puedeAtender={s.tiene(PERMISOS.SOLICITUD_CREAR)} /></>)}
     </>
   );
 }
 
-function Cuadricula({ lista }: { lista: Tarjeta[] }) {
+function Cuadricula({ lista, puedeAtender }: { lista: Tarjeta[]; puedeAtender: boolean }) {
   return (
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
       {lista.map((t) => {
@@ -71,7 +71,7 @@ function Cuadricula({ lista }: { lista: Tarjeta[] }) {
               </p>
               <div className="mt-3 flex items-end justify-between">
                 <div>{t.modalidad && <Insignia estado={t.modalidad} />}<p className="mt-1 text-lg font-semibold text-marino">{fmtMoneda(t.precio, t.moneda)}{t.modalidad === 'Renta' && <span className="text-xs font-normal text-tenue">/mes</span>}</p></div>
-                <div className="flex gap-2"><BotonLink href={`/inmuebles/${t.id}`} variante="secundario" tam="sm">Ver ficha</BotonLink><BotonLink href={href(t)} tam="sm">{txt}</BotonLink></div>
+                <div className="flex gap-2"><BotonLink href={`/inmuebles/${t.id}`} variante="secundario" tam="sm">Ver ficha</BotonLink>{(t.disponibilidad !== "Disponible" || puedeAtender) && <BotonLink href={href(t)} tam="sm">{txt}</BotonLink>}</div>
               </div>
             </div>
           </article>

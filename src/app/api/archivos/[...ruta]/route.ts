@@ -5,6 +5,7 @@ import { almacen, mimeDeRuta } from '@/infrastructure/storage/storage.service';
 import { prisma } from '@/infrastructure/database/prisma';
 import { PERMISOS } from '@/domain/enums';
 import { AutorizacionError } from '@/domain/errors';
+import { pdfDemo, pngDemo } from '../../../../../prisma/seed-assets';
 
 /**
  * Sirve archivos del almacenamiento documental sólo a empleados autenticados.
@@ -22,7 +23,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ ruta: s
       const sucursal = await sucursalDeArchivo(path);
       if (sucursal && !autorizacion.puedeConsultar(ctx, sucursal)) return new NextResponse('Fuera de ámbito', { status: 403 });
     }
-    const contenido = await almacen.leer(path);
+    const contenido = await almacen.leer(path).catch((e) => {
+      // En Vercel el almacenamiento local es efímero: los documentos de demostración se regeneran al vuelo.
+      if (!path.startsWith('seed/')) throw e;
+      const nombre = path.split('/').pop()!.replace(/\.\w+$/, '').replaceAll('_', ' ');
+      return path.endsWith('.png') ? pngDemo(210, 'plano') : pdfDemo(`Documento de demostración: ${nombre}`);
+    });
     return new NextResponse(new Uint8Array(contenido), {
       headers: { 'Content-Type': mimeDeRuta(path), 'Cache-Control': 'private, max-age=300', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' },
     });

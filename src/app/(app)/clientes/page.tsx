@@ -28,7 +28,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         acciones={<>
           <BotonLink href="/clientes/alertas" variante="secundario">Alertas de búsqueda</BotonLink>
           {s.tiene(PERMISOS.SOLICITUD_CREAR) && (
-            <AccionEnModal abiertoInicial={nueva === "1"} boton="Nueva solicitud" variante="primario" titulo="Nueva solicitud" action={solicitudAccion} redirigir={(r) => `/clientes?s=${(r.datos as { solicitud_id: string }).solicitud_id}`}>
+            <AccionEnModal abiertoInicial={nueva === "1"} boton="Nueva solicitud" variante="primario" titulo="Nueva solicitud" action={solicitudAccion} redirigir="/clientes?s={solicitud_id}">
               <CamposSolicitud tipos={Object.entries(TIPO_SOLICITUD_LABEL)} sucursales={sucursales.map((x) => ({ id: x.sucursal_id, texto: x.nombre }))} sucursalInicial={inmuebles.find((i) => i.inmueble_id === inmuebleInicial)?.sucursal_id ?? s.sucursalActiva?.id}
                 inmuebleInicial={inmuebleInicial} inmuebles={inmuebles.map((i) => ({ id: i.inmueble_id, texto: `${i.clave} · ${tituloInmueble(i.descripcion)}` }))} />
               <CamposCliente clientes={clientes.map((c) => ({ id: c.usuario_id, texto: c.usuario.nombre }))} />
@@ -91,7 +91,7 @@ async function Detalle({ det, inmuebles }: { det: Awaited<ReturnType<typeof Cons
           </AccionEnModal>
         )}
         {puede.iniciarOperacion && conInmueble && !opActiva && (
-          <AccionEnModal boton="Iniciar operación" tam="sm" variante="primario" titulo="Iniciar operación" action={iniciarOperacionAccion} botonEnviar="Iniciar" redirigir={(r) => `/expedientes?op=${(r.datos as { operacion_id: string }).operacion_id}`}>
+          <AccionEnModal boton="Iniciar operación" tam="sm" variante="primario" titulo="Iniciar operación" action={iniciarOperacionAccion} botonEnviar="Iniciar" redirigir="/expedientes?op={operacion_id}">
             <input type="hidden" name="solicitud_id" value={sol.solicitud_id} />
             <input type="hidden" name="clave_idempotencia" value={crypto.randomUUID()} />
             <p className="text-sm">Se creará una operación de {sol.tipo === 'compra' ? 'venta' : 'arrendamiento'} en proceso sobre {sol.inmueble?.clave}, con su expediente comercial.</p>
