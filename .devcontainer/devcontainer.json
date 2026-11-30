@@ -1,0 +1,13 @@
+{
+  "name": "SAGI / CasaFast",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "postCreateCommand": "bash .devcontainer/preparar.sh",
+  "postAttachCommand": "bash .devcontainer/arrancar.sh",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "SAGI", "onAutoForward": "openPreview" } },
+  "customizations": {
+    "vscode": { "extensions": ["Prisma.prisma", "bradlc.vscode-tailwindcss", "dbaeumer.vscode-eslint"] }
+  }
+}

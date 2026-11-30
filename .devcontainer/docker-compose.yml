@@ -1,0 +1,21 @@
+# Entorno de GitHub Codespaces: Node 22 + PostgreSQL 17.
+# La app comparte la red del servicio db, así que la base está en localhost:5432 (igual que en .env.example).
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm
+    volumes:
+      - ../..:/workspaces:cached
+    command: sleep infinity
+    network_mode: service:db
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sagi
+      POSTGRES_PASSWORD: sagi_dev
+      POSTGRES_DB: sagi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../docker/init-test-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+volumes:
+  pgdata:

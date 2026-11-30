@@ -17,6 +17,10 @@ npm run test:e2e                  #    interfaz (Playwright; npx playwright inst
 
 `npm run db:local` inicia un PostgreSQL 17 real (binarios de `embedded-postgres`) en el puerto 5432 y crea las bases de datos `sagi` y `sagi_test`. Sirve para trabajar sin Docker.
 
+## Editar en el navegador (GitHub Codespaces)
+
+En GitHub: botón **Code** → **Codespaces** → **Create codespace on main**. La primera vez tarda unos minutos: instala dependencias, levanta PostgreSQL, aplica migraciones, carga los datos demo y arranca la app en el puerto 3000 (se abre sola en una pestaña de vista previa). Los cambios se suben desde **Source Control** → Commit → Sync, y Vercel los publica automáticamente. Detén el Codespace al terminar para no gastar horas gratuitas.
+
 ## Cuentas de demostración (solo desarrollo)
 
 La contraseña de todas es `CasaFast#2026`. En la base de datos solo se guarda su hash bcrypt.
