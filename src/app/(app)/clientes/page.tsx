@@ -44,7 +44,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         </>} />
 
       <div className="grid gap-5 lg:grid-cols-[30fr_70fr]">
-        <Card titulo="Solicitudes activas" padding={false}>
+        <Card titulo="Solicitudes activas" padding={false} className={sel ? "order-2 lg:order-1" : undefined}>
           <form className="border-b border-borde p-3"><input name="q" defaultValue={q} placeholder="Buscar cliente o clave..." className="campo" /></form>
           <ul className="max-h-[70vh] divide-y divide-borde overflow-y-auto">
             {lista.length === 0 && <li className="p-6 text-center text-sm text-tenue">Sin solicitudes.</li>}
@@ -61,7 +61,10 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
           </ul>
         </Card>
 
-        {!det ? <Vacio titulo="Selecciona una solicitud" /> : <Detalle det={det} inmuebles={inmuebles} />}
+        <div className={sel ? "order-1 lg:order-2" : undefined}>
+          {sel && <Link href="/clientes" className="mb-3 inline-block text-sm text-marino underline lg:hidden">← Ver todas las solicitudes</Link>}
+          {!det ? <Vacio titulo="Selecciona una solicitud" /> : <Detalle det={det} inmuebles={inmuebles} />}
+        </div>
       </div>
     </>
   );

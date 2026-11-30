@@ -82,14 +82,23 @@ export function Modal({ abierto, alCerrar, titulo, children, ancho = 'max-w-lg' 
 /** Botón que abre un modal con un formulario de acción; se cierra al tener éxito. */
 export function AccionEnModal({ boton, titulo, action, children, variante = 'secundario', tam = 'md', ancho, deshabilitado, botonEnviar = "Guardar", varianteEnviar = "primario", redirigir, abiertoInicial = false }: { abiertoInicial?: boolean; boton: ReactNode; titulo: ReactNode; action: Accion; children: ReactNode; variante?: 'primario' | 'secundario' | 'exito' | 'peligro' | 'fantasma'; tam?: 'sm' | 'md'; ancho?: string; deshabilitado?: boolean; botonEnviar?: ReactNode; varianteEnviar?: 'primario' | 'exito' | 'peligro'; redirigir?: string }) {
   const [abierto, setAbierto] = useState(abiertoInicial);
+  // Si se abrió desde la URL (?nueva=1), al cerrarlo se limpia para que no reaparezca al recargar.
+  const cerrar = () => {
+    setAbierto(false);
+    if (abiertoInicial) {
+      const u = new URL(window.location.href);
+      u.searchParams.delete("nueva"); u.searchParams.delete("inmueble");
+      window.history.replaceState(null, "", u.pathname + u.search);
+    }
+  };
   return (
     <>
       <Boton type="button" variante={variante} tam={tam} onClick={() => setAbierto(true)} disabled={deshabilitado}>{boton}</Boton>
-      <Modal abierto={abierto} alCerrar={() => setAbierto(false)} titulo={titulo} ancho={ancho}>
-        <FormAccion action={action} alExito={() => setAbierto(false)} redirigir={redirigir} avisoArriba>
+      <Modal abierto={abierto} alCerrar={cerrar} titulo={titulo} ancho={ancho}>
+        <FormAccion action={action} alExito={cerrar} redirigir={redirigir} avisoArriba>
           <div className="space-y-4">{children}</div>
           <div className="mt-5 flex justify-end gap-2 border-t border-borde pt-4">
-            <Boton type="button" variante="secundario" onClick={() => setAbierto(false)}>Cancelar</Boton>
+            <Boton type="button" variante="secundario" onClick={cerrar}>Cancelar</Boton>
             <BotonEnviar variante={varianteEnviar}>{botonEnviar}</BotonEnviar>
           </div>
         </FormAccion>

@@ -8,8 +8,8 @@ import { cx } from '@/components/shared/ui';
 
 const PESTANAS = [
   { href: '/inmuebles', texto: 'Inmuebles', icono: 'M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10' },
-  { href: '/clientes', texto: 'Clientes y Seguimientos', icono: 'M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3 3 0 0 1 0 5.8' },
-  { href: '/expedientes', texto: 'Expedientes y Operaciones', icono: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6' },
+  { href: '/clientes', texto: 'Clientes y Seguimientos', corto: 'Clientes', icono: 'M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3 3 0 0 1 0 5.8' },
+  { href: '/expedientes', texto: 'Expedientes y Operaciones', corto: 'Expedientes', icono: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6' },
   { href: '/gerencia', texto: 'Gerencia', icono: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
 ];
 
@@ -42,20 +42,20 @@ export function BarraSuperior({ usuario, sucursales, activa, avisos }: { usuario
   return (
     <header className="sticky top-0 z-40 border-b border-borde bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <button className="rounded-md p-1.5 text-marino hover:bg-slate-100 xl:hidden" onClick={() => setMenu(menu === 'movil' ? null : 'movil')} aria-label="Menú de navegación">
+        <button className="rounded-md p-1.5 text-marino hover:bg-slate-100 lg:hidden" onClick={() => setMenu(menu === 'movil' ? null : 'movil')} aria-label="Menú de navegación">
           <Icono d="M4 6h16M4 12h16M4 18h16" className="h-5 w-5" />
         </button>
         <Link href="/inmuebles" className="flex shrink-0 items-center gap-2">
           <span className="grid h-7 w-7 place-items-center rounded-md bg-marino text-white"><Icono d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5" /></span>
           <span className="text-[15px] font-semibold tracking-tight text-marino">SAGI <span className="font-normal text-slate-400">|</span> CasaFast</span>
         </Link>
-        <nav className="ml-4 hidden items-center gap-0.5 xl:flex" aria-label="Principal">
+        <nav className="ml-4 hidden items-center gap-0.5 lg:flex" aria-label="Principal">
           {PESTANAS.map((p) => {
             const act = ruta.startsWith(p.href);
             return (
               <Link key={p.href} href={p.href} aria-current={act ? 'page' : undefined}
                 className={cx('relative flex h-14 items-center gap-1.5 px-3 text-sm font-medium transition', act ? 'text-marino' : 'text-tenue hover:text-texto')}>
-                <Icono d={p.icono} />{p.texto}
+                <Icono d={p.icono} />{"corto" in p ? <><span className="xl:hidden">{p.corto}</span><span className="hidden xl:inline">{p.texto}</span></> : p.texto}
                 {act && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-marino" />}
               </Link>
             );
@@ -65,7 +65,7 @@ export function BarraSuperior({ usuario, sucursales, activa, avisos }: { usuario
         <div className="mx-auto hidden md:block">
           {sucursales.length > 1 ? (
             <form action={cambiarSucursal}>
-              <label className="flex items-center gap-2 rounded-md border border-borde bg-slate-50 px-2.5 py-1 text-xs text-tenue">
+              <label className="flex items-center gap-2 whitespace-nowrap rounded-md border border-borde bg-slate-50 px-2.5 py-1 text-xs text-tenue">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Sucursal activa
                 <select name="sucursal" defaultValue={activa ?? ''} onChange={(e) => e.currentTarget.form?.requestSubmit()} className="bg-transparent text-xs font-semibold text-marino outline-none">
@@ -74,7 +74,7 @@ export function BarraSuperior({ usuario, sucursales, activa, avisos }: { usuario
               </label>
             </form>
           ) : sucursal ? (
-            <span className="flex items-center gap-2 rounded-md border border-borde bg-slate-50 px-2.5 py-1 text-xs text-tenue">
+            <span className="flex items-center gap-2 whitespace-nowrap rounded-md border border-borde bg-slate-50 px-2.5 py-1 text-xs text-tenue">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Sucursal activa <b className="text-marino">{sucursal.nombre}</b>
             </span>
           ) : null}
@@ -109,7 +109,7 @@ export function BarraSuperior({ usuario, sucursales, activa, avisos }: { usuario
           <div className="relative" ref={refU}>
             <button onClick={() => setMenu(menu === 'usuario' ? null : 'usuario')} className="flex items-center gap-2 rounded-md py-1 pl-1 pr-2 hover:bg-slate-100" aria-label="Menú de usuario">
               <span className="grid h-8 w-8 place-items-center rounded-full bg-marino-50 text-xs font-bold text-marino">{iniciales}</span>
-              <span className="hidden text-left leading-tight sm:block">
+              <span className="hidden whitespace-nowrap text-left leading-tight sm:block lg:hidden xl:block">
                 <span className="block text-xs font-semibold text-texto">{usuario.nombre}</span>
                 <span className="block text-[11px] text-tenue">{usuario.rol}</span>
               </span>
@@ -134,7 +134,7 @@ export function BarraSuperior({ usuario, sucursales, activa, avisos }: { usuario
         </div>
       </div>
       {menu === 'movil' && (
-        <nav className="border-t border-borde bg-white px-4 py-2 xl:hidden" aria-label="Principal móvil">
+        <nav className="border-t border-borde bg-white px-4 py-2 lg:hidden" aria-label="Principal móvil">
           {PESTANAS.map((p) => (
             <Link key={p.href} href={p.href} className={cx('flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium', ruta.startsWith(p.href) ? 'bg-marino-50 text-marino' : 'text-texto hover:bg-slate-50')}>
               <Icono d={p.icono} />{p.texto}

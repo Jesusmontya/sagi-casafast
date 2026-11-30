@@ -10,12 +10,12 @@ export function Card({ titulo, accion, children, className, padding = true, subt
   return (
     <section className={cx('rounded-lg border border-borde bg-tarjeta shadow-[0_1px_2px_rgba(16,24,40,0.04)]', className)}>
       {(titulo || accion) && (
-        <header className="flex items-center justify-between gap-3 border-b border-borde px-5 py-3.5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-borde px-5 py-3.5">
           <div className="min-w-0">
             {titulo && <h2 className="truncate text-sm font-semibold text-texto">{titulo}</h2>}
             {subtitulo && <p className="mt-0.5 text-xs text-tenue">{subtitulo}</p>}
           </div>
-          {accion && <div className="flex shrink-0 items-center gap-2">{accion}</div>}
+          {accion && <div className="flex flex-wrap items-center gap-2">{accion}</div>}
         </header>
       )}
       <div className={padding ? 'p-5' : ''}>{children}</div>

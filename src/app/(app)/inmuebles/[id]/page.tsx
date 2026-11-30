@@ -9,6 +9,14 @@ import { nombreRequisito } from '@/domain/rules/expediente';
 import { esVigente } from '@/domain/rules/propietarios';
 import { autorizarPropietarioAccion, editarAccion, inspeccionAccion, multimediaAccion, principalAccion, propietarioAccion, publicarAccion, retirarPublicacionAccion } from '../../acciones';
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  // Pasa por el caso de uso para respetar permisos y sucursal (no revela datos fuera de ámbito).
+  const s = await obtenerSesion();
+  const i = await ConsultaController.fichaInmueble(s.actor, id).then((f) => f.inm).catch(() => null);
+  return { title: i ? `${i.clave} · ${tituloInmueble(i.descripcion)}` : "Ficha de inmueble" };
+}
+
 export default async function Ficha({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const s = await obtenerSesion();
